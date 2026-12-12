@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mapa — Observatório das Nascentes v.1.2.7</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { height: 100%; width: 100%; margin: 0; }
+    body { font-family: "Times New Roman", serif; }
+    .leaflet-control-layers, .leaflet-popup-content { font-size: 13px; }
+    .status {
+      position: absolute; left: 10px; bottom: 22px; z-index: 1000;
+      background: rgba(255,255,255,.92); border: 1px solid #ddd; border-radius: 4px;
+      padding: 6px 8px; color: #245269; font-size: 12px; max-width: 280px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="status" id="status">Carregando camadas geográficas...</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const basePath = '/next-v1.2.7';
+    const statusEl = document.getElementById('status');
+    const map = L.map('map', { preferCanvas: true, zoomControl: true }).setView([-22.90, -47.06], 11);
+
+    const mapaClaro = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    });
+
+    const baseLayers = {
+      'Mapa claro': mapaClaro,
+      'Imagem de satélite': satelite
+    };
+
+    const overlays = {};
+    const layersControl = L.control.layers(baseLayers, overlays, { collapsed: false }).addTo(map);
+
+    function popupProps(props, title) {
+      const linhas = Object.entries(props || {})
+        .filter(([k, v]) => v !== null && v !== undefined && v !== '')
+        .slice(0, 5)
+        .map(([k, v]) => `<strong>${k}:</strong> ${v}`)
+        .join('<br>');
+      return `<strong>${title}</strong>${linhas ? '<br>' + linhas : ''}`;
+    }
+
+    async function addLayer(label, file, options, checked = true) {
+      const res = await fetch(`${basePath}/data/${file}`);
+      if (!res.ok) throw new Error(`${label}: ${res.status}`);
+      const data = await res.json();
+      const layer = L.geoJSON(data, options);
+      overlays[label] = layer;
+      layersControl.addOverlay(layer, label);
+      if (checked) layer.addTo(map);
+      return layer;
+    }
+
+    Promise.all([
+      addLayer('Município de Campinas', 'campinas.geojson', {
+        style: { color: '#444', weight: 1.5, fillColor: '#f3f3f3', fillOpacity: 0.08 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'Município de Campinas'))
+      }, true),
+      addLayer('APA de Campinas', 'apa.geojson', {
+        style: { color: '#1b5e20', weight: 3, fillColor: '#66bb6a', fillOpacity: 0.10 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'APA de Campinas'))
+      }, true),
+      addLayer('CAR / propriedades', 'car.geojson', {
+        style: { color: '#6d6d6d', weight: 1, fillColor: '#bdbdbd', fillOpacity: 0.18 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'CAR / propriedade'))
+      }, true),
+      addLayer('Nascentes — município todo (buffer 50 m)', 'nascentes_50m_municipio_campinas.geojson', {
+        style: { color: '#000000', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'Nascente — buffer 50 m'))
+      }, false),
+      addLayer('Nascentes — APA de Campinas (buffer 50 m)', 'nascentes_50m_apa_campinas.geojson', {
+        style: { color: '#000000', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'Nascente — buffer 50 m'))
+      }, true)
+    ]).then(([campinas, apa]) => {
+      map.fitBounds(apa.getBounds(), { padding: [18, 18] });
+      setTimeout(() => map.invalidateSize(), 120);
+      statusEl.textContent = 'Camadas carregadas: APA, Campinas, CAR e buffers de 50 m das nascentes.';
+    }).catch((err) => {
+      statusEl.textContent = 'Erro ao carregar camadas: ' + err.message;
+      console.error(err);
+    });
+
+    L.control.scale({ imperial: false }).addTo(map);
+  </script>
+</body>
+</html>

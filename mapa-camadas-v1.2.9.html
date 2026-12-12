@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mapa — Observatório das Nascentes v.1.2.8</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { height: 100%; width: 100%; margin: 0; }
+    body { font-family: "Times New Roman", serif; }
+    .leaflet-control-layers, .leaflet-popup-content { font-size: 13px; }
+    .status {
+      position: absolute; left: 10px; bottom: 22px; z-index: 1000;
+      background: rgba(255,255,255,.92); border: 1px solid #ddd; border-radius: 4px;
+      padding: 6px 8px; color: #245269; font-size: 12px; max-width: 280px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    }
+    .consulta-panel {
+      position: absolute; top: 12px; right: 12px; z-index: 1000;
+      width: 360px; max-width: calc(100vw - 24px); max-height: calc(100vh - 38px); overflow: auto;
+      background: rgba(255,255,255,.96); border: 1px solid #cfd8dc; border-radius: 8px;
+      padding: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.18); color: #1f2d2f; font-size: 13px;
+    }
+    .consulta-panel h3 { margin: 0 0 8px; font-size: 17px; color: #184e2b; }
+    .consulta-panel h4 { margin: 12px 0 6px; font-size: 14px; color: #245269; }
+    .consulta-panel p { margin: 4px 0; }
+    .consulta-panel table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    .consulta-panel th, .consulta-panel td { border: 1px solid #e0e0e0; padding: 4px; text-align: left; vertical-align: top; }
+    .consulta-panel th { background: #f5f8f6; }
+    .consulta-panel .muted { color: #607d8b; font-size: 12px; }
+    .consulta-panel .close-panel { float: right; border: 1px solid #bbb; background: #fff; border-radius: 4px; cursor: pointer; }
+    @media (max-width: 760px) {
+      .consulta-panel { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 48vh; }
+      .status { bottom: calc(48vh + 18px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="status" id="status">Carregando camadas geográficas...</div>
+  <aside class="consulta-panel" id="consultaPanel">
+    <button class="close-panel" type="button" onclick="document.getElementById('consultaPanel').style.display='none'">×</button>
+    <h3>Consulta da nascente</h3>
+    <p class="muted">Clique em uma nascente da APA para ver os dados reais da planilha que une nascentes e propriedades.</p>
+  </aside>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const basePath = '/next-v1.2.9';
+    const statusEl = document.getElementById('status');
+    const map = L.map('map', { preferCanvas: true, zoomControl: true }).setView([-22.90, -47.06], 11);
+
+    const mapaClaro = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    });
+
+    const baseLayers = {
+      'Mapa claro': mapaClaro,
+      'Imagem de satélite': satelite
+    };
+
+    const overlays = {};
+    const layersControl = L.control.layers(baseLayers, overlays, { collapsed: false }).addTo(map);
+    let consultaByGeoId = {};
+    let consultasMultiplasByGeoId = {};
+
+    function popupProps(props, title) {
+      const linhas = Object.entries(props || {})
+        .filter(([k, v]) => v !== null && v !== undefined && v !== '')
+        .slice(0, 5)
+        .map(([k, v]) => `<strong>${k}:</strong> ${v}`)
+        .join('<br>');
+      return `<strong>${title}</strong>${linhas ? '<br>' + linhas : ''}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '—').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    }
+
+    function formatNumber(value) {
+      if (value === null || value === undefined || value === '') return '—';
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toLocaleString('pt-BR') : escapeHtml(value);
+    }
+
+    function lulcSourceFile(idNascente, periodoIndex) {
+      return String(Number(idNascente) + periodoIndex * 1326).padStart(5, '0');
+    }
+
+    function renderHistoricoUsoCobertura(idNascente) {
+      const anos = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
+      return `<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:100%;margin:8px 0 10px;">${anos.map((ano, index) => {
+        const fileNumber = lulcSourceFile(idNascente, index);
+        return `<figure style="margin:0;min-width:0;border:1px solid #ddd;border-radius:4px;background:#fff;overflow:hidden;"><figcaption style="text-align:center;color:#245269;background:#f3f8fb;border-bottom:1px solid #ddd;font-size:10px;font-weight:bold;padding:1px 0;">${ano}</figcaption><img loading="lazy" src="${basePath}/images/lulc_2016_2023/${fileNumber}.jpg" alt="Uso e cobertura da nascente ${escapeHtml(idNascente)} em ${ano}" style="display:block;width:100%;height:auto;aspect-ratio:110/99;object-fit:contain;background:#fff;"></figure>`;
+      }).join('')}</div>`;
+    }
+
+    function renderTransicaoUsoCobertura(idNascente) {
+      const fileNumber = String(Number(idNascente)).padStart(4, '0');
+      return `<img loading="lazy" src="${basePath}/images/transicoes_2018_2023/${fileNumber}.png" alt="Transição 2018–2023 da nascente ${escapeHtml(idNascente)}" style="width:100%;border:1px solid #ddd;border-radius:4px;">`;
+    }
+
+    function renderConsultaPanel(feature) {
+      const panel = document.getElementById('consultaPanel');
+      const geoId = String((feature.properties || {}).id);
+      const consulta = consultaByGeoId[geoId];
+      panel.style.display = 'block';
+      if (!consulta) {
+        panel.innerHTML = `<button class="close-panel" type="button" onclick="document.getElementById('consultaPanel').style.display='none'">×</button><h3>Consulta da nascente</h3><p>Nenhum registro da planilha foi associado ao GeoID ${escapeHtml(geoId)}.</p>`;
+        return;
+      }
+
+      const registros = consultasMultiplasByGeoId[geoId] || [consulta];
+      const classe = consulta.classe_predominante || {};
+      const classesRows = (consulta.classes_mapbiomas || []).map((item) => `
+        <tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.classe)}</td><td>${formatNumber(item.area_m2)}</td><td>${formatNumber(item.percentual)}%</td></tr>
+      `).join('');
+      const propriedadesRows = registros.map((item) => `
+        <tr><td>${escapeHtml(item.cod_imovel || 'sem car')}</td><td>${formatNumber(item.area_imovel)}</td><td>${escapeHtml(item.situacao || '—')}</td><td>${escapeHtml(item.condicao_i || '—')}</td></tr>
+      `).join('');
+
+      panel.innerHTML = `
+        <button class="close-panel" type="button" onclick="document.getElementById('consultaPanel').style.display='none'">×</button>
+        <h3>Consulta da nascente</h3>
+        <p><strong>Dados reais da planilha:</strong> 0001.xlsx</p>
+        <p><strong>ID da nascente:</strong> ${escapeHtml(consulta.id_planilha)}</p>
+        <p><strong>GeoID no mapa:</strong> ${escapeHtml(geoId)}</p>
+        <p><strong>Validação espacial:</strong> distância do pareamento ${formatNumber(consulta.distancia_match_m)} m</p>
+        <h4>APA / zoneamento</h4>
+        <p><strong>Zona:</strong> ${escapeHtml(consulta.tx_zona || '—')}</p>
+        <p><strong>Subzona:</strong> ${escapeHtml(consulta.tx_subzona || '—')}</p>
+        <p><strong>Sigla:</strong> ${escapeHtml(consulta.tx_sigla || '—')}</p>
+        <h4>Propriedade/CAR</h4>
+        <p><strong>Registros/propriedades associados:</strong> ${registros.length}</p>
+        <table><thead><tr><th>CAR</th><th>Área imóvel</th><th>Situação</th><th>Condição</th></tr></thead><tbody>${propriedadesRows}</tbody></table>
+        <h4>MapBiomas no buffer de 50 m</h4>
+        <p><strong>Classe predominante:</strong> ${classe.codigo ? `${escapeHtml(classe.codigo)} — ${escapeHtml(classe.classe)} (${formatNumber(classe.percentual)}%)` : '—'}</p>
+        <table><thead><tr><th>Cód.</th><th>Classe</th><th>Área</th><th>%</th></tr></thead><tbody>${classesRows || '<tr><td colspan="4">Sem classes informadas.</td></tr>'}</tbody></table>
+        <h4>Histórico de uso e cobertura 2016–2023</h4>
+        ${renderHistoricoUsoCobertura(consulta.id_planilha)}
+        <p class="muted">Histórico montado como 8 imagens lado a lado na mesma tira visual. Regra: arquivo_origem = N + k × 1326, k=0..7, da esquerda para a direita.</p>
+      `;
+    }
+
+    function consultaNascentePopup(feature) {
+      const props = feature.properties || {};
+      const geoId = String(props.id);
+      const consulta = consultaByGeoId[geoId];
+      if (!consulta) return popupProps(props, 'Nascente — buffer 50 m');
+
+      const registros = consultasMultiplasByGeoId[geoId] || [consulta];
+      const classe = consulta.classe_predominante || {};
+      const classesResumo = (consulta.classes_mapbiomas || [])
+        .slice(0, 4)
+        .map((item) => `${item.codigo} — ${item.classe}: ${item.percentual}%`)
+        .join('<br>');
+      const outrasProps = registros.length > 1 ? `<br><strong>Registros/propriedades associados:</strong> ${registros.length}` : '';
+      return `
+        <strong>Nascente — buffer 50 m</strong><br>
+        <strong>Dados reais da planilha</strong><br>
+        <strong>ID da nascente:</strong> ${consulta.id_planilha}<br>
+        <strong>GeoID no mapa:</strong> ${geoId}<br>
+        <strong>Zona APA:</strong> ${consulta.tx_zona || '—'}<br>
+        <strong>Subzona:</strong> ${consulta.tx_subzona || '—'}<br>
+        <strong>CAR/propriedade:</strong> ${consulta.cod_imovel || 'sem car'}<br>
+        <strong>Área do imóvel:</strong> ${consulta.area_imovel ?? '—'}<br>
+        <strong>Classe predominante:</strong> ${classe.codigo ? `${classe.codigo} — ${classe.classe} (${classe.percentual}%)` : '—'}
+        ${classesResumo ? `<br><strong>Classes MapBiomas no buffer:</strong><br>${classesResumo}` : ''}
+        ${outrasProps}
+      `;
+    }
+
+    async function carregarConsultas() {
+      const res = await fetch(`${basePath}/data/consultas_nascentes_propriedades.json`);
+      if (!res.ok) throw new Error(`consultas nascentes/propriedades: ${res.status}`);
+      const data = await res.json();
+      consultaByGeoId = data.por_geo_id || {};
+      consultasMultiplasByGeoId = data.registros_por_geo_id || {};
+      return data;
+    }
+
+    async function addLayer(label, file, options, checked = true) {
+      const res = await fetch(`${basePath}/data/${file}`);
+      if (!res.ok) throw new Error(`${label}: ${res.status}`);
+      const data = await res.json();
+      const layer = L.geoJSON(data, options);
+      overlays[label] = layer;
+      layersControl.addOverlay(layer, label);
+      if (checked) layer.addTo(map);
+      return layer;
+    }
+
+    Promise.all([
+      carregarConsultas(),
+      addLayer('Município de Campinas', 'campinas.geojson', {
+        style: { color: '#444', weight: 1.5, fillColor: '#f3f3f3', fillOpacity: 0.08 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'Município de Campinas'))
+      }, true),
+      addLayer('APA de Campinas', 'apa.geojson', {
+        style: { color: '#1b5e20', weight: 3, fillColor: '#66bb6a', fillOpacity: 0.10 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'APA de Campinas'))
+      }, true),
+      addLayer('CAR / propriedades', 'car.geojson', {
+        style: { color: '#6d6d6d', weight: 1, fillColor: '#bdbdbd', fillOpacity: 0.18 },
+        onEachFeature: (feature, layer) => layer.bindPopup(popupProps(feature.properties, 'CAR / propriedade'))
+      }, true),
+      addLayer('Nascentes — município todo (buffer 50 m)', 'nascentes_50m_municipio_campinas.geojson', {
+        style: { color: '#000000', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0 },
+        onEachFeature: (feature, layer) => {
+          layer.bindPopup(() => consultaNascentePopup(feature));
+          layer.on('click', () => renderConsultaPanel(feature));
+        }
+      }, false),
+      addLayer('Nascentes — APA de Campinas (buffer 50 m)', 'nascentes_50m_apa_campinas.geojson', {
+        style: { color: '#000000', weight: 0.8, fillColor: '#ffffff', fillOpacity: 0 },
+        onEachFeature: (feature, layer) => {
+          layer.bindPopup(() => consultaNascentePopup(feature));
+          layer.on('click', () => renderConsultaPanel(feature));
+        }
+      }, true)
+    ]).then(([consultas, campinas, apa]) => {
+      map.fitBounds(apa.getBounds(), { padding: [18, 18] });
+      setTimeout(() => map.invalidateSize(), 120);
+      statusEl.textContent = `Camadas carregadas: APA, Campinas, CAR e ${consultas.total_geo_ids_com_consulta} nascentes com dados reais da planilha.`;
+    }).catch((err) => {
+      statusEl.textContent = 'Erro ao carregar camadas: ' + err.message;
+      console.error(err);
+    });
+
+    L.control.scale({ imperial: false }).addTo(map);
+  </script>
+</body>
+</html>
