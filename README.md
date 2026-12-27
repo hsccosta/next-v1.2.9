@@ -23,7 +23,7 @@
   - `textos.js`: textos da tela, traduções e listas fixas (abas, legenda, indicadores, tipos de transição).
   - `app.js`: dados, buscas e montagem das telas, com comentários em português.
   - `estilo.css`: o visual (CSS da v.1.2.9, com os ajustes da v.1.2.10 e da v.1.2.11 no fim, incluindo o modo escuro).
-  - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`. Recebe `?lang=pt|en|es` e `?tema=claro|escuro` do app.
+  - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`. Recebe `?lang=pt|en|es`, `?tema=claro|escuro` e `?nascente=N` do app.
 
 ## Como editar e publicar
 
@@ -39,8 +39,8 @@ Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o c
   - contorno branco: as áreas que mudaram de classe desde o ano anterior (2016 não tem, por ser o primeiro ano).
   
   As originais (801 px) estão em `C:\Users\DELL\Downloads\lulc_relevo_sem_exagero`, com o script em `_script\vista3d_final.py`; as cópias WebP de 240 px estão em `lulc_relevo_sem_exagero_web` e no site (cerca de 130 MB).
-- **Régua de altitudes:** uma régua no fim de cada sequência de 2016 a 2023, à direita, com o ponto mais alto, a nascente e o ponto mais baixo e a diferença em metros. Ela usa o triplo da escala vertical das imagens. Os números ficam sempre na ordem real (o mais alto em cima).
-- **Latitude e longitude** de cada nascente (graus decimais, SIRGAS 2000), com um link para o OpenStreetMap, na busca por nascente e no painel e nos balões do mapa.
+- **Régua de altitudes:** uma régua no fim de cada sequência de 2016 a 2023, à direita, com o ponto mais alto, a nascente e o ponto mais baixo. A diferença em metros fica à direita da régua, ao lado de uma chave do ponto mais alto ao mais baixo. A régua usa 3,75 vezes a escala vertical das imagens (o triplo, mais 25%). Os números ficam sempre na ordem real (o mais alto em cima).
+- **Latitude e longitude** de cada nascente (graus decimais, SIRGAS 2000), na busca por nascente e no painel e nos balões do mapa. Na busca há dois links: um abre o ponto no OpenStreetMap; o outro abre a aba Mapa já centrada na nascente, com o círculo destacado e o painel dela aberto (o mapa aceita `?nascente=N`).
 - **Ícones ⓘ:** cada informação tem uma explicação com a fonte. No computador, aparece ao passar o mouse; no celular, ao tocar no ícone (tocar fora fecha). A aba **Sobre** reúne as fontes.
 - **Modo claro e escuro:** botão nos Atalhos. Na primeira visita, o app segue o modo do sistema; depois, guarda a escolha neste navegador. O mapa também muda.
 - **Idiomas:** PT, EN e ES traduzem todas as abas, a legenda, as explicações e o mapa. O app guarda o idioma escolhido. O inglês segue o estilo do ASD-STE100.

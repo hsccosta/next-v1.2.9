@@ -67,6 +67,7 @@
     const parametros = new URLSearchParams(location.search);
     const idioma = ['pt', 'en', 'es'].includes(parametros.get('lang')) ? parametros.get('lang') : 'pt';
     const tema = parametros.get('tema') === 'escuro' ? 'escuro' : 'claro';
+    const nascentePedida = /^\d{1,4}$/.test(parametros.get('nascente') || '') ? Number(parametros.get('nascente')) : null; // ?nascente=N abre já nesta nascente
     document.documentElement.dataset.tema = tema;
     document.documentElement.lang = { pt: 'pt-BR', en: 'en', es: 'es' }[idioma];
     const LOCALE = { pt: 'pt-BR', en: 'en-US', es: 'es-ES' }[idioma];
@@ -254,6 +255,20 @@
         if (visivel) camada.addTo(map);
       }
       map.fitBounds(camadas[1][1].getBounds(), { padding: [18, 18] });
+      if (nascentePedida) {
+        // centra na nascente pedida pelo app, destaca o círculo e abre o painel e o balão dela
+        let alvo = null;
+        camadas[4][1].eachLayer((l) => {
+          const c = consultaByGeoId[String(l.feature.properties.id)];
+          if (!alvo && c && Number(c.id_planilha) === nascentePedida) alvo = l;
+        });
+        if (alvo) {
+          map.setView(alvo.getBounds().getCenter(), 17);
+          alvo.setStyle({ color: '#1e88e5', weight: 3 });
+          renderConsultaPanel(alvo.feature);
+          alvo.openPopup();
+        }
+      }
       setTimeout(() => map.invalidateSize(), 120);
       statusEl.textContent = m('loaded', { n: consultas.total_geo_ids_com_consulta });
     }).catch((err) => {

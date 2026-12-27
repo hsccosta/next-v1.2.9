@@ -19,7 +19,7 @@ body,button,h1,h2,h3,h4,h5,input,label,select,textarea{font-family:Times New Rom
 /* Sequência de 8 anos + régua de altitudes à direita */
 .serie{display:flex;align-items:flex-end;gap:8px}
 .serie .lulc-symmetric-strip{flex:1 1 auto;min-width:0}
-.regua{flex:0 0 100px;display:flex;flex-direction:column;align-items:flex-start;color:#245269;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.regua{flex:0 0 120px;display:flex;flex-direction:column;align-items:flex-start;color:#245269;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .regua-topo{margin-bottom:2px}
 .regua-svg{display:block;overflow:visible}
 .regua-linha{stroke:currentColor;stroke-width:1.6;stroke-dasharray:4 3}
@@ -29,9 +29,9 @@ body,button,h1,h2,h3,h4,h5,input,label,select,textarea{font-family:Times New Rom
 .regua-baixo{fill:#111;stroke:#fff;stroke-width:1.2}
 .regua-nasc-borda{fill:#fff;stroke:#08306b;stroke-width:.8}
 .regua-nasc{fill:#08306b}
-.regua-dif{font-size:12px;line-height:1.2;margin-top:2px}
-.regua-dif strong{font-size:16px}
-@media (max-width:760px){.serie .lulc-symmetric-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.regua{flex-basis:84px}}
+.regua-chave{fill:none;stroke:currentColor;stroke-width:1.2}
+.regua-dif{fill:currentColor;font-size:15px;font-weight:700}
+@media (max-width:760px){.serie .lulc-symmetric-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.regua{flex-basis:112px}}
 /* Ícone ⓘ e sua explicação */
 .info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:4px;border:1.5px solid #42a5f5;border-radius:50%;color:#1e88e5;font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:help;vertical-align:middle;box-sizing:border-box;user-select:none}
 .info:hover,.info:focus,.info.fixo{background:#42a5f5;color:#fff;outline:none}

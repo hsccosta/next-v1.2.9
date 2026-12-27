@@ -28,7 +28,7 @@ const LIMIAR_TRANSICAO_M2 = 100;
 /* Régua: as imagens têm 801 px de largura no original e 1 m de altitude ocupa
    cos(55°)/0,25 px (vista inclinada a 55°, 0,25 m por pixel). A régua usa o triplo. */
 const PX_POR_M_ORIGINAL = Math.cos((55 * Math.PI) / 180) / 0.25;
-const FATOR_REGUA = 3;
+const FATOR_REGUA = 3.75; // a régua usa 3,75 vezes a escala vertical das imagens (o triplo + 25%)
 
 /* ------------------------------------------------------------------ */
 /* Estado: aba, idioma, tema e o que foi digitado em cada aba           */
@@ -271,7 +271,7 @@ function serieDeAnos(idNascente, coordenadas, compacta = true) {
   ).join("");
   const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
   const regua = dado
-    ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg><div class="regua-dif"></div></div>`
+    ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg></div>`
     : "";
   return `<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
 }
@@ -292,7 +292,7 @@ function desenharReguas(raiz, forcar = false) {
     regua.dataset.largura = String(largura);
     const k = FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801); // px por metro
     const alto = Number(regua.dataset.alto), baixo = Number(regua.dataset.baixo), nasc = Number(regua.dataset.nascente);
-    const topo = 10, x = 12, W = 96;
+    const topo = 10, x = 12, W = 116, xd = 70; // xd: chave da diferença, à direita dos números
     const y = (z) => topo + (alto - z) * k;
     const yBaixo = Math.max(y(baixo), topo + 2);
     // rótulos: na ordem real (o mais alto sempre em cima), afastados para não se sobreporem
@@ -317,8 +317,10 @@ function desenharReguas(raiz, forcar = false) {
       rotulos.map((r) => `<line x1="${x + 7}" y1="${r.y}" x2="${x + 14}" y2="${r.ly}" class="regua-guia"/><text x="${x + 17}" y="${r.ly + 4}" class="regua-texto"><title>${esc(r.titulo)}</title>${esc(r.texto)}</text>`).join("") +
       tri(y(alto), true) +
       tri(yBaixo, false) +
-      `<circle cx="${x}" cy="${y(nasc)}" r="4.5" class="regua-nasc-borda"/><circle cx="${x}" cy="${y(nasc)}" r="3" class="regua-nasc"/>`;
-    regua.querySelector(".regua-dif").innerHTML = `${esc(t("rulerDiff"))}<br><strong>${num(alto - baixo)} m</strong>`;
+      `<circle cx="${x}" cy="${y(nasc)}" r="4.5" class="regua-nasc-borda"/><circle cx="${x}" cy="${y(nasc)}" r="3" class="regua-nasc"/>` +
+      // diferença: uma chave do ponto mais alto ao mais baixo, com o valor ao lado (sem a palavra)
+      `<path d="M${xd - 4},${y(alto)} H${xd} V${yBaixo} H${xd - 4}" class="regua-chave"/>` +
+      `<text x="${xd + 5}" y="${(y(alto) + yBaixo) / 2 + 5}" class="regua-dif"><title>${esc(t("rulerDiff"))}</title>${esc(num(alto - baixo))} m</text>`;
   }
 }
 
@@ -367,7 +369,7 @@ function painelNascente(idNascente, dados, coordenadas) {
     .join("");
   const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
   const linhaCoord = dado
-    ? `<p><strong>${esc(t("coords"))}</strong> ${dado.lat.toFixed(6)}, ${dado.lon.toFixed(6)} · <a href="${linkMapa(dado.lat, dado.lon)}" target="_blank" rel="noopener">${esc(t("openOsm"))}</a> ${info("coordenadas")}</p><p><strong>${esc(t("altitudes"))}</strong> ${esc(t("altitudesText", { z: dado.nascente, a: dado.alto, b: dado.baixo }))}</p>`
+    ? `<p><strong>${esc(t("coords"))}</strong> ${dado.lat.toFixed(6)}, ${dado.lon.toFixed(6)} · <a href="${linkMapa(dado.lat, dado.lon)}" target="_blank" rel="noopener">${esc(t("openOsm"))}</a> · <a href="#Mapa" data-ver-no-mapa="${esc(Number(idNascente))}">${esc(t("openOurMap"))}</a> ${info("coordenadas")}</p><p><strong>${esc(t("altitudes"))}</strong> ${esc(t("altitudesText", { z: dado.nascente, a: dado.alto, b: dado.baixo }))}</p>`
     : "";
   return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
 }
@@ -565,13 +567,15 @@ function abaTransicoes() {
 }
 
 function enderecoDoMapa() {
-  return `${MAPA_URL}?lang=${estado.idioma}&tema=${estado.tema}`;
+  const nascente = estado.mapaNascente ? `&nascente=${encodeURIComponent(estado.mapaNascente)}` : "";
+  return `${MAPA_URL}?lang=${estado.idioma}&tema=${estado.tema}${nascente}`;
 }
 
 function abaMapa() {
   const raiz = elemento(`<div class="grid" style="grid-template-columns:1fr"><main class="main"><div class="map-frame"><iframe class="real-map-iframe" title="${esc(t("mapReal"))} — ${esc(t("apa"))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${enderecoDoMapa()}"></iframe><div class="map-overlay-title"><b>${esc(t("mapReal"))}</b><br>${esc(t("apa"))}</div></div></main><aside class="side"><label>${esc(t("mapLabel"))} ${info("mapa")}</label><button class="botao-centralizar">${esc(t("centerApa"))}</button><div class="alert"><strong>${esc(t("mapLayers"))}</strong> ${esc(t("mapLayersText"))}</div><p class="muted">${esc(t("mapNote"))}</p></aside></div>`);
   const iframe = raiz.querySelector("iframe");
   raiz.querySelector(".botao-centralizar").addEventListener("click", () => {
+    estado.mapaNascente = null; // volta para a APA inteira
     iframe.src = enderecoDoMapa(); // recarrega só o mapa, não a página
   });
   return raiz;
@@ -730,8 +734,23 @@ app.addEventListener("click", (evento) => {
     desenhar();
     return;
   }
+  const verNoMapa = evento.target.closest("[data-ver-no-mapa]");
+  if (verNoMapa) {
+    // abre a aba Mapa já centrada nesta nascente, com o painel dela aberto
+    evento.preventDefault();
+    estado.mapaNascente = verNoMapa.dataset.verNoMapa;
+    if (estado.aba === "Mapa") {
+      montarAba();
+      desenhar();
+    } else abrirAba("Mapa");
+    estado.telaAba.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
   const botaoAba = evento.target.closest("[data-aba]");
-  if (botaoAba && !estado.telaAba.contains(botaoAba)) abrirAba(botaoAba.dataset.aba);
+  if (botaoAba && !estado.telaAba.contains(botaoAba)) {
+    if (botaoAba.dataset.aba === "Mapa") estado.mapaNascente = null; // pela aba ou pelos atalhos, o mapa abre na APA inteira
+    abrirAba(botaoAba.dataset.aba);
+  }
 });
 
 /* ---- Ícones ⓘ: posição da explicação na tela, abrir e fechar ---- */
