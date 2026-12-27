@@ -1,6 +1,6 @@
 /* =====================================================================
    Observatório das Nascentes — APA de Campinas
-   Lógica do aplicativo (versão reconstruída da v.1.2.9)
+   Lógica do aplicativo (v.1.2.10, a partir da reconstrução da v.1.2.9)
 
    Reescrito a partir do build publicado do Next.js, que não tinha o
    código-fonte. Faz o mesmo que a v.1.2.9: mesmas telas, textos, dados
@@ -14,14 +14,22 @@
      mapa-camadas.html -> o mapa interativo (Leaflet)
    ===================================================================== */
 
-/* Pasta onde ficam data/, images/ e o logo, relativa a este index.html.
-   Hoje a versão reconstruída fica numa subpasta do site, por isso "..".
-   Se ela passar a ser a raiz do site, troque para ".". */
-const BASE = "..";
+/* Pasta onde ficam data/, images/ e o logo, relativa à página aberta.
+   reconstruida/index.html usa ".."; o index.html da raiz do site define
+   window.OBS_BASE = "." antes de carregar este arquivo. */
+const BASE = window.OBS_BASE || "..";
 
-const MAPA_URL = "mapa-camadas.html";
-const LINK_BASE_ANTERIOR = "/index_v1_2_3_opcao3_7.html";
+const MAPA_URL = window.OBS_MAPA || "mapa-camadas.html";
+const LINK_BASE_ANTERIOR = window.OBS_ANTERIOR || "../v1.2.9.html"; // a v.1.2.9 original (o link da v.1.2.3 dava 404)
 const TOTAL_NASCENTES = 1326;
+
+/* Dados e imagens da v.1.2.10 */
+const ARQUIVO_CONSULTAS = "data/consultas_nascentes_propriedades_v1_2_10.json"; // planilha 0001 corrigida
+const ARQUIVO_SERIE = "data/classes_50m_2016_2023.json"; // área de cada classe por ano, raio de 50 m
+const PASTA_IMAGENS = "images/lulc_relevo_2016_2023"; // <ano>/<nnnn>.webp, relevo 3D
+/* Mudança mínima para contar como transição: 100 m², o tamanho de um pixel
+   do MapBiomas 10 m (os rasters de 1 m são reamostrados do de 10 m). */
+const LIMIAR_TRANSICAO_M2 = 100;
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -46,6 +54,12 @@ function numeroBR(valor) {
   return typeof valor === "number" ? valor.toLocaleString("pt-BR") : "—";
 }
 
+/* Percentual com no máximo uma casa decimal, no formato brasileiro (53,2). */
+function pct(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
+}
+
 function texto(idioma, chave) {
   return TEXTOS[idioma][chave] || TEXTOS.pt[chave] || chave;
 }
@@ -66,11 +80,12 @@ function elemento(html) {
 /* ------------------------------------------------------------------ */
 
 let promessaConsultas = null;
+let promessaSerie = null;
 
-/* Carrega data/consultas_nascentes_propriedades.json uma vez só. */
+/* Carrega a planilha (em JSON) uma vez só. */
 function carregarConsultas() {
   if (!promessaConsultas) {
-    promessaConsultas = fetch(`${BASE}/data/consultas_nascentes_propriedades.json`)
+    promessaConsultas = fetch(`${BASE}/${ARQUIVO_CONSULTAS}`)
       .then((resposta) => (resposta.ok ? resposta.json() : null))
       .catch(() => null)
       .then((dados) => {
@@ -79,6 +94,20 @@ function carregarConsultas() {
       });
   }
   return promessaConsultas;
+}
+
+/* Carrega as áreas de cada classe por ano (2016–2023) uma vez só. */
+function carregarSerie() {
+  if (!promessaSerie) {
+    promessaSerie = fetch(`${BASE}/${ARQUIVO_SERIE}`)
+      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .catch(() => null)
+      .then((dados) => {
+        if (!dados) promessaSerie = null;
+        return dados;
+      });
+  }
+  return promessaSerie;
 }
 
 /* Todos os registros da planilha, numa lista só. */
@@ -108,19 +137,23 @@ function agruparPorPropriedade(dados) {
     grupo.cods.add(registro.cod_imovel || "sem car");
     grupo.items.push(registro);
   }
+  // As nascentes fora de qualquer imóvel do CAR (id_car 0) ficam no fim da lista.
   return Array.from(grupos.values())
-    .map((grupo) => ({ ...grupo, cods: Array.from(grupo.cods), count: umPorNascente(grupo.items).length }))
-    .sort((a, b) => Number(a.idCar) - Number(b.idCar));
+    .map((grupo) => ({ ...grupo, cods: Array.from(grupo.cods), count: umPorNascente(grupo.items).length, semCar: Number(grupo.idCar) === 0 }))
+    .sort((a, b) => Number(a.semCar) - Number(b.semCar) || Number(a.idCar) - Number(b.idCar));
 }
 
-/* Acha a propriedade pelo número (id_car) ou pelo código CAR (completo ou parte). */
+/* Acha a propriedade pelo número (id_car) ou pelo código CAR (completo ou parte).
+   Um número procura só o número da propriedade: antes, "1" caía no primeiro
+   código CAR que tivesse o algarismo 1 (a Propriedade 2). */
 function acharPropriedade(busca, grupos) {
   const termo = busca.trim().toLowerCase();
   if (!termo) return grupos[0];
+  if (/^\d+$/.test(termo)) return grupos.find((g) => String(g.idCar) === String(Number(termo)));
+  if (termo === "sem car") return grupos.find((g) => g.semCar);
   return (
-    grupos.find((g) => String(g.idCar).toLowerCase() === termo) ||
     grupos.find((g) => g.cods.some((cod) => cod.toLowerCase() === termo)) ||
-    grupos.find((g) => g.cods.some((cod) => cod.toLowerCase().includes(termo)))
+    grupos.find((g) => !g.semCar && g.cods.some((cod) => cod.toLowerCase().includes(termo)))
   );
 }
 
@@ -143,26 +176,31 @@ function percentualDaClasse(registro, codigo) {
   return Number((classe && classe.percentual) || 0);
 }
 
-/* Relevância de um tipo de transição para a nascente: usa a coluna da
-   planilha se existir; se não, o maior percentual entre as classes do tipo. */
-function relevanciaTransicao(registro, tipo) {
-  for (const coluna of tipo.sourceKeys) {
-    const valor = registro[coluna];
-    if (valor !== null && valor !== undefined && valor !== "" && valor !== 0) return Number(valor) || 1;
-  }
-  return Math.max(...tipo.codes.map((codigo) => percentualDaClasse(registro, codigo)), 0);
+/* Área (m²) de um grupo de classes numa nascente, num ano. */
+function areaDoGrupo(serie, idNascente, ano, codigos) {
+  const doAno = (((serie && serie.nascentes) || {})[String(idNascente)] || {})[String(ano)] || {};
+  return codigos.reduce((total, codigo) => total + Number(doAno[codigo] || 0), 0);
 }
 
-/* Para cada tipo de transição, as nascentes com relevância > 0, da maior para a menor. */
-function agruparPorTransicao(dados) {
+/* Transições de 2018 para 2023 no raio de 50 m: para cada grupo de classes,
+   as nascentes em que o grupo ganhou ou perdeu pelo menos LIMIAR_TRANSICAO_M2.
+   Cada grupo vira duas listas: ganho (maior primeiro) e perda (maior primeiro). */
+function agruparPorTransicao(dados, serie) {
   const registros = umPorNascente(todosRegistros(dados));
-  return TIPOS_TRANSICAO.map((tipo) => {
-    const items = registros
-      .map((registro) => ({ ...registro, transitionScore: relevanciaTransicao(registro, tipo) }))
-      .filter((registro) => registro.transitionScore > 0)
-      .sort((a, b) => Number(b.transitionScore) - Number(a.transitionScore));
-    return { ...tipo, items };
-  });
+  const area = Number((dados && dados.area_buffer_m2) || 7854);
+  const grupos = [];
+  for (const tipo of TIPOS_TRANSICAO) {
+    const variacoes = registros.map((registro) => {
+      const a2018 = areaDoGrupo(serie, registro.id_planilha, 2018, tipo.codes);
+      const a2023 = areaDoGrupo(serie, registro.id_planilha, 2023, tipo.codes);
+      return { ...registro, a2018, a2023, delta: a2023 - a2018, p2018: (a2018 / area) * 100, p2023: (a2023 / area) * 100 };
+    });
+    const ganho = variacoes.filter((r) => r.delta >= LIMIAR_TRANSICAO_M2).sort((a, b) => b.delta - a.delta);
+    const perda = variacoes.filter((r) => r.delta <= -LIMIAR_TRANSICAO_M2).sort((a, b) => a.delta - b.delta);
+    grupos.push({ key: `${tipo.key}-ganho`, label: `${tipo.label} — ganho`, tipo, sentido: "ganho", items: ganho });
+    grupos.push({ key: `${tipo.key}-perda`, label: `${tipo.label} — perda`, tipo, sentido: "perda", items: perda });
+  }
+  return grupos;
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,12 +274,17 @@ async function situacaoDaApi() {
 /* Pedaços de tela reaproveitados                                       */
 /* ------------------------------------------------------------------ */
 
-/* Faixa com as 8 imagens anuais (2016–2023) de uso e cobertura de uma nascente.
-   As imagens são numeradas em sequência: ano 2016 = 1..1326, 2017 = 1327..2652, ... */
+/* Endereço da imagem de uma nascente num ano: <pasta>/<ano>/<nnnn>.webp
+   (o número da nascente com 4 algarismos, 0001 a 1326). */
+function imagemDaNascente(idNascente, ano) {
+  return `${BASE}/${PASTA_IMAGENS}/${ano}/${String(Number(idNascente)).padStart(4, "0")}.webp`;
+}
+
+/* Faixa com as 8 imagens anuais (2016–2023) de uso e cobertura de uma nascente,
+   sobre o relevo em 3D. */
 function faixaDeAnos(idNascente, compacta = false) {
-  const figuras = ANOS_SERIE.map((ano, i) => {
-    const arquivo = String(Number(idNascente) + TOTAL_NASCENTES * i).padStart(5, "0");
-    return `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption><img src="${BASE}/images/lulc_2016_2023/${arquivo}.jpg" alt="Uso e cobertura da nascente ${esc(idNascente)} em ${ano}" loading="lazy"></figure>`;
+  const figuras = ANOS_SERIE.map((ano) => {
+    return `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption><img src="${imagemDaNascente(idNascente, ano)}" alt="Uso e cobertura da nascente ${esc(idNascente)} em ${ano}, sobre o relevo" loading="lazy"></figure>`;
   }).join("");
   return `<div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>`;
 }
@@ -253,11 +296,17 @@ function linhaDaSerie(idNascente, rotulo) {
 
 function legendaClasses() {
   const itens = LEGENDA_CLASSES.map(([nome, cor]) => `<li><span class="swatch" style="background:${cor}"></span>${esc(nome)}</li>`).join("");
-  return `<div class="legend"><h5>Classes de Uso e Cobertura da Terra</h5><ul>${itens}</ul></div>`;
+  return `<div class="legend"><h5>Classes de Uso e Cobertura da Terra</h5><ul>${itens}</ul><p class="muted legenda-imagens">${esc(NOTA_IMAGENS)}</p></div>`;
 }
 
 function textoClassePredominante(cp) {
-  return cp && cp.codigo ? `${esc(cp.codigo)} — ${esc(cp.classe)} (${esc(cp.percentual)}%)` : "—";
+  return cp && cp.codigo ? `${esc(cp.codigo)} — ${esc(cp.classe)} (${pct(cp.percentual)}%)` : "—";
+}
+
+/* Zonas e subzonas distintas de um conjunto de registros. */
+function zonasDe(registros) {
+  const zonas = Array.from(new Set(registros.map((r) => `${r.tx_zona || "—"} / ${r.tx_subzona || "—"}`)));
+  return zonas.join("; ");
 }
 
 /* Painel principal da busca por nascente. */
@@ -270,10 +319,9 @@ function painelNascente(idNascente, dados) {
   const primeiro = registros[0];
   const propriedades = Array.from(new Set(registros.map((r) => r.cod_imovel || "sem car"))).join(", ");
   const linhasClasses = (primeiro.classes_mapbiomas || [])
-    .slice(0, 6)
-    .map((c) => `<div>${pedacos(c.codigo, " — ", c.classe)}</div><div>${pedacos(c.percentual, "%")}</div>`)
+    .map((c) => `<div>${pedacos(c.codigo, " — ", c.classe)}</div><div>${pedacos(pct(c.percentual), "% (", numeroBR(Math.round(c.area_m2)), " m²)")}</div>`)
     .join("");
-  return `<div class="appendix-report-panel spring-history-card"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3>${linhaDaSerie(idNascente)}<div class="appendix-detail-box"><p><strong>Nascente:</strong>${pedacos(" ", idNascente)}</p><p><strong>Propriedade(s):</strong>${pedacos(" ", propriedades)}</p><p><strong>Zona/Subzona:</strong>${pedacos(" ", primeiro.tx_zona || "—", " / ", primeiro.tx_subzona || "—")}</p><p><strong>Classe predominante:</strong>${pedacos(" ")}<!-- -->${textoClassePredominante(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">Classe</div><div class="head">%</div>${linhasClasses}</div></div>`;
+  return `<div class="appendix-report-panel spring-history-card"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3>${linhaDaSerie(idNascente)}<div class="appendix-detail-box"><p><strong>Nascente:</strong>${pedacos(" ", idNascente)}</p><p><strong>Propriedade(s):</strong>${pedacos(" ", propriedades)}</p><p><strong>Zona/Subzona:</strong>${pedacos(" ", primeiro.tx_zona || "—", " / ", primeiro.tx_subzona || "—")}</p><p><strong>Classe predominante:</strong>${pedacos(" ")}<!-- -->${textoClassePredominante(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">Classe em 2023</div><div class="head">% do raio de 50 m</div>${linhasClasses}</div></div>`;
 }
 
 /* Painel principal da busca por propriedade. */
@@ -282,13 +330,23 @@ function painelPropriedade(busca, dados) {
   const grupos = agruparPorPropriedade(dados);
   const grupo = acharPropriedade(busca, grupos);
   if (!grupo) {
-    return `<div class="alert">${pedacos("Informe o número da propriedade (id CAR) ou o código CAR. A planilha contém ", grupos.length, " propriedades/grupos com registros associados por id_car ↔ id da propriedade.")}</div>`;
+    const comCar = grupos.filter((g) => !g.semCar);
+    return `<div class="alert">${esc(`Nenhuma propriedade com nascente corresponde a "${busca.trim()}". A planilha liga nascentes a ${comCar.length} propriedades do CAR (números de ${comCar[0].idCar} a ${comCar[comCar.length - 1].idCar}, com intervalos). Digite o número da propriedade, o código CAR (completo ou parte) ou "sem car".`)}</div>`;
   }
   const nascentes = umPorNascente(grupo.items);
   const classes = Array.from(
     new Map(grupo.items.map((r) => [(r.classe_predominante && r.classe_predominante.codigo) || "—", (r.classe_predominante && r.classe_predominante.classe) || "—"])).entries(),
   );
   const primeiro = grupo.items[0] || {};
+  if (grupo.semCar) {
+    const linhasSem = nascentes
+      .slice()
+      .sort((a, b) => Number(a.id_planilha) - Number(b.id_planilha))
+      .slice(0, 60)
+      .map((r) => linhaDaSerie(r.id_planilha, `Nascente ${r.id_planilha}`))
+      .join("");
+    return `<div class="appendix-report-panel property-table-panel"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3><div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">Nascentes fora de imóveis do CAR</div><div class="car-code-small">Sem propriedade associada</div></div><p><strong>Nascentes:</strong>${pedacos(" ", nascentes.length)}${nascentes.length > 60 ? " (mostrando as 60 primeiras)" : ""}</p></div><div class="appendix-row-stack">${linhasSem}</div></div>`;
+  }
   const linhas = nascentes
     .slice()
     .sort((a, b) => Number(a.id_planilha) - Number(b.id_planilha))
@@ -296,7 +354,7 @@ function painelPropriedade(busca, dados) {
     .map((r) => linhaDaSerie(r.id_planilha, `Nascente ${r.id_planilha}`))
     .join("");
   const textoClasses = classes.map(([codigo, classe]) => `${codigo} — ${classe}`).join("; ") || "—";
-  return `<div class="appendix-report-panel property-table-panel"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3><div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">${pedacos("Propriedade ", grupo.idCar)}</div><div class="car-code-small">${pedacos("CAR: ", grupo.cods.join(", "))}</div></div><p><strong>Registros na planilha:</strong>${pedacos(" ", grupo.items.length, " · ")}<strong>Nascentes associadas:</strong>${pedacos(" ", nascentes.length)}</p><p><strong>Zona/Subzona:</strong>${pedacos(" ", primeiro.tx_zona || "—", " / ", primeiro.tx_subzona || "—")}</p><p><strong>Área do imóvel:</strong>${pedacos(" ", numeroBR(primeiro.area_imovel), " · ")}<strong>Situação/condição:</strong>${pedacos(" ", primeiro.situacao || "—", " / ", primeiro.condicao_i || "—")}</p></div><div class="appendix-row-stack">${linhas}</div><p class="muted">${pedacos("Classes predominantes encontradas neste grupo: ", textoClasses, ".")}</p></div>`;
+  return `<div class="appendix-report-panel property-table-panel"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3><div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">${pedacos("Propriedade ", grupo.idCar)}</div><div class="car-code-small">${pedacos("CAR: ", grupo.cods.join(", "))}</div></div><p><strong>Registros na planilha:</strong>${pedacos(" ", grupo.items.length, " · ")}<strong>Nascentes associadas:</strong>${pedacos(" ", nascentes.length)}</p><p><strong>Zona/Subzona das nascentes:</strong>${pedacos(" ", zonasDe(grupo.items))}</p><p><strong>Área do imóvel (CAR):</strong>${pedacos(" ", numeroBR(primeiro.num_area), " ha · ")}<strong>Situação/condição:</strong>${pedacos(" ", primeiro.situacao || "—", " / ", primeiro.condicao_i || "—")}</p></div><div class="appendix-row-stack">${linhas}</div><p class="muted">${pedacos("Classes predominantes encontradas neste grupo: ", textoClasses, ".")}</p></div>`;
 }
 
 /* Telas usadas enquanto a planilha carrega (classe e transições). */
@@ -350,17 +408,18 @@ function abaBuscarNascente() {
 }
 
 function abaBuscarPropriedade() {
-  let busca = "1";
+  let busca = "2"; // a menor propriedade com nascente (não há propriedade 1 com nascente)
   let dados = null;
-  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label>Número da Propriedade ou código CAR:</label><input type="text" value="1"><button class="search-primary-button">Buscar propriedade</button><p><strong>Nascente(s) na Propriedade:</strong><br></p><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
+  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label>Número da Propriedade ou código CAR:</label><input type="text" value="2"><button class="search-primary-button">Buscar propriedade</button><p><strong>Nascente(s) na Propriedade:</strong><br></p><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
   const campo = raiz.querySelector("input");
+  campo.placeholder = "ex.: 2, SP-3509502-C078 ou sem car";
   const botao = raiz.querySelector("button");
   const lista = raiz.querySelector("aside p"); // parágrafo "Nascente(s) na Propriedade"
   const principal = raiz.querySelector("main");
 
   function atualizar() {
     const grupo = acharPropriedade(busca, agruparPorPropriedade(dados));
-    const ids = grupo ? umPorNascente(grupo.items).map((r) => r.id_planilha).join(", ") : "—";
+    const ids = grupo ? umPorNascente(grupo.items).map((r) => r.id_planilha).sort((a, b) => a - b).join(", ") : "—";
     lista.innerHTML = `<strong>Nascente(s) na Propriedade:</strong><br>${esc(ids)}`;
     principal.innerHTML = painelPropriedade(busca, dados);
   }
@@ -422,7 +481,8 @@ function abaClassePredominante() {
         .map((r, i) => {
           const cp = r.classe_predominante;
           const predominante = cp && cp.codigo ? `${cp.codigo} — ${cp.classe}` : "Sem classe predominante";
-          const ficha = `${i + 1}. Nascente: ${r.id_planilha}\nPropriedade: ${r.id_car ?? "—"}\nCAR: ${r.cod_imovel || "sem car"}\nClasse consultada: ${chave} (${r.selectedClassPercent}%)\nClasse predominante: ${predominante} (${(cp && cp.percentual) || "—"}%)`;
+          const propriedade = Number(r.id_car) === 0 ? "fora de imóveis do CAR" : r.id_car ?? "—";
+          const ficha = `${i + 1}. Nascente: ${r.id_planilha}\nPropriedade: ${propriedade}\nCAR: ${r.cod_imovel || "sem car"}\nClasse consultada: ${chave} (${pct(r.selectedClassPercent)}% do raio de 50 m em 2023)\nClasse predominante: ${predominante} (${cp ? pct(cp.percentual) : "—"}%)`;
           return `<article class="appendix-text-card lulc-record-card"><pre>${esc(ficha)}</pre>${linhaDaSerie(r.id_planilha)}</article>`;
         })
         .join("");
@@ -447,17 +507,13 @@ function abaClassePredominante() {
 function abaTransicoes() {
   const raiz = gradeCarregando("Carregando transições 2018–2023 e dados da planilha...");
 
-  carregarConsultas().then((dados) => {
-    if (!dados) return;
-    const grupos = agruparPorTransicao(dados);
+  Promise.all([carregarConsultas(), carregarSerie()]).then(([dados, serie]) => {
+    if (!dados || !serie) return;
+    const grupos = agruparPorTransicao(dados, serie);
     let escolhido = "";
-    const contagem = (chave) => {
-      const g = grupos.find((x) => x.key === chave);
-      return (g && g.items.length) || 0;
-    };
-    const opcoes = TIPOS_TRANSICAO.map((t) => `<option value="${t.key}">${pedacos(t.label, " (", contagem(t.key), ")")}</option>`).join("");
+    const opcoes = grupos.map((g) => `<option value="${g.key}">${esc(`${g.label} (${g.items.length})`)}</option>`).join("");
     raiz.className = "grid appendix-grid";
-    raiz.innerHTML = `<aside class="side appendix-side"><label>Tipos de transição (4):</label><select>${opcoes}</select><div class="class-ranking-list compact-ranking"></div></aside><main class="main appendix-main"><div class="appendix-list-heading"><strong class="titulo-lista"></strong></div><div class="appendix-transition-list"></div></main>`;
+    raiz.innerHTML = `<aside class="side appendix-side"><label>Transições de 2018 para 2023:</label><select>${opcoes}</select><div class="class-ranking-list compact-ranking"></div><p class="muted">${esc(`Variação de cada grupo de classes no raio de 50 m da nascente, entre 2018 e 2023. Entram as nascentes com mudança de pelo menos ${LIMIAR_TRANSICAO_M2} m², o tamanho de um pixel do MapBiomas 10 m.`)}</p><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><strong class="titulo-lista"></strong></div><div class="appendix-transition-list"></div></main>`;
     const seletor = raiz.querySelector("select");
     const ranking = raiz.querySelector(".class-ranking-list");
     const tituloLista = raiz.querySelector(".titulo-lista");
@@ -467,14 +523,15 @@ function abaTransicoes() {
       const atual = grupos.find((g) => g.key === escolhido) || grupos[0];
       const itens = (atual && atual.items) || [];
       seletor.value = atual ? atual.key : "";
-      ranking.innerHTML = TIPOS_TRANSICAO.map(
-        (t) => `<button class="${atual && atual.key === t.key ? "rank-button active" : "rank-button"}" data-chave="${t.key}">${pedacos(t.label, " (", contagem(t.key), ")")}</button>`,
-      ).join("");
-      tituloLista.innerHTML = pedacos(atual ? atual.label : undefined, ": ", itens.length, " nascentes, separadas conforme as colunas de transições da tabela.");
+      ranking.innerHTML = grupos
+        .map((g) => `<button class="${atual && atual.key === g.key ? "rank-button active" : "rank-button"}" data-chave="${g.key}">${esc(`${g.label} (${g.items.length})`)}</button>`)
+        .join("");
+      tituloLista.textContent = `${atual.label}: ${itens.length} nascentes, da maior mudança para a menor.`;
       listaTransicoes.innerHTML = itens
         .map((r, i) => {
-          const arquivo = String(Number(r.id_planilha)).padStart(4, "0");
-          return `<article class="appendix-transition-item transition-record-card"><img src="${BASE}/images/transicoes_2018_2023/${arquivo}.png" alt="Transição 2018 a 2023 da nascente ${esc(r.id_planilha)}" loading="lazy"><div><p><strong>${pedacos(i + 1, ". Nascente:")}</strong>${pedacos(" ", r.id_planilha)}</p><p><strong>Propriedade/CAR:</strong>${pedacos(" ", r.id_car ?? "—", " · ", r.cod_imovel || "sem car")}</p><p><strong>Tipo de transição:</strong>${pedacos(" ", atual.label)}</p><p><strong>Percentual/relevância:</strong>${pedacos(" ", r.transitionScore, "%")}</p></div></article>`;
+          const sinal = r.delta > 0 ? "+" : "−";
+          const propriedade = Number(r.id_car) === 0 ? "fora de imóveis do CAR" : `${r.id_car} · ${r.cod_imovel}`;
+          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption><img src="${imagemDaNascente(r.id_planilha, 2018)}" alt="Nascente ${esc(r.id_planilha)} em 2018" loading="lazy"></figure><figure><figcaption>2023</figcaption><img src="${imagemDaNascente(r.id_planilha, 2023)}" alt="Nascente ${esc(r.id_planilha)} em 2023" loading="lazy"></figure></div><div><p><strong>${esc(`${i + 1}. Nascente:`)}</strong> ${esc(r.id_planilha)}</p><p><strong>Propriedade/CAR:</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo.label)}:</strong> ${esc(`${pct(r.p2018)}% em 2018 → ${pct(r.p2023)}% em 2023`)}</p><p><strong>Variação:</strong> ${esc(`${sinal}${pct(Math.abs(r.p2023 - r.p2018))} pontos percentuais (${sinal}${numeroBR(Math.round(Math.abs(r.delta)))} m²)`)}</p></div></article>`;
         })
         .join("");
     }

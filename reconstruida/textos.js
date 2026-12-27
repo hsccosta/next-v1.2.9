@@ -6,7 +6,7 @@
    em app.js e o visual em estilo.css.
    ===================================================================== */
 
-const VERSAO = "1.2.9";
+const VERSAO = "1.2.10";
 
 /* Endereço da API (FastAPI). Se ela não responder, o app usa os dados
    estáticos da pasta data/ ("fallback GeoJSON"). */
@@ -43,9 +43,9 @@ const TEXTOS = {
     openMap: "Abrir mapa interativo",
     seePlatform: "Ver arquitetura da plataforma",
     seeIntelligence: "Ver inteligência ambiental",
-    previousBase: "Ver base anterior v.1.2.3",
+    previousBase: "Ver versão anterior v.1.2.9",
     milestone: "Etapa",
-    milestoneText: "esboço inicial de aplicativo mobile/tablet em modo claro, com seleção de idioma. A base visual anterior foi preservada.",
+    milestoneText: "imagens de 2016 a 2023 sobre o relevo em 3D e dados da planilha de nascentes e propriedades corrigidos. A base visual anterior foi preservada.",
     tabsLabel: "Abas do Observatório",
   },
   en: {
@@ -63,9 +63,9 @@ const TEXTOS = {
     openMap: "Open interactive map",
     seePlatform: "View platform architecture",
     seeIntelligence: "View environmental intelligence",
-    previousBase: "View previous base v.1.2.3",
+    previousBase: "View previous version v.1.2.9",
     milestone: "Step",
-    milestoneText: "initial mobile/tablet app draft in light mode, with language selection. The previous visual base was preserved.",
+    milestoneText: "2016–2023 images on 3D terrain and corrected spring and property data. The previous visual base was preserved.",
     tabsLabel: "Observatory tabs",
   },
   es: {
@@ -83,9 +83,9 @@ const TEXTOS = {
     openMap: "Abrir mapa interactivo",
     seePlatform: "Ver arquitectura de la plataforma",
     seeIntelligence: "Ver inteligencia ambiental",
-    previousBase: "Ver base anterior v.1.2.3",
+    previousBase: "Ver versión anterior v.1.2.9",
     milestone: "Etapa",
-    milestoneText: "boceto inicial de aplicación móvil/tablet en modo claro, con selección de idioma. Se preservó la base visual anterior.",
+    milestoneText: "imágenes de 2016 a 2023 sobre el relieve en 3D y datos de manantiales y propiedades corregidos. Se preservó la base visual anterior.",
     tabsLabel: "Pestañas del Observatorio",
   },
 };
@@ -136,17 +136,23 @@ const METAS_ETAPA = [
 ];
 
 /* Legenda "Classes de Uso e Cobertura da Terra" (cores do MapBiomas). */
+/* Classes MapBiomas presentes no raio de 100 m das nascentes, com as
+   mesmas cores das imagens (coleção 2 beta, 10 m). */
 const LEGENDA_CLASSES = [
   ["Formação Florestal", "#1f8d49"],
-  ["Floresta Plantada", "#7a5900"],
+  ["Silvicultura", "#7a5900"],
+  ["Campo Alagado e Área Pantanosa", "#519799"],
   ["Pastagem", "#edde8e"],
+  ["Lavoura Temporária", "#C27BA0"],
   ["Mosaico de Usos", "#ffefc3"],
-  ["Cultura Temporária", "#C27BA0"],
-  ["Rios e Lagos", "#2532e4"],
   ["Área Urbanizada", "#d4271e"],
-  ["Campo Alagado e Pantanoso", "#519799"],
-  ["Não Observado", "#ffffff"],
+  ["Outras Áreas não Vegetadas", "#db4d4f"],
+  ["Rio, Lago e Oceano", "#2532e4"],
 ];
+
+/* Nota sob a legenda (o Albers pediu para informar o exagero e a fonte do relevo). */
+const NOTA_IMAGENS =
+  "Imagens: classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30 (30 m), exagerado 2,5 vezes, visto do sul. Linha preta: APP de 50 m. Ponto azul: nascente. Áreas e percentuais vêm dos rasters, não das imagens.";
 
 /* Aba Inteligência Ambiental: indicadores propostos. */
 const INDICADORES = [
@@ -161,7 +167,7 @@ const INDICADORES = [
 /* Aba Transições 2018-2023: os 4 tipos de transição.
    codes = códigos MapBiomas usados quando a planilha não traz a coluna. */
 const TIPOS_TRANSICAO = [
-  { key: "transicao_vegetacao", label: "Formação florestal / vegetação", codes: ["3"], sourceKeys: ["transicao_vegetacao", "transição_vegetação"] },
+  { key: "transicao_vegetacao", label: "Formação florestal / vegetação", codes: ["3", "11"], sourceKeys: ["transicao_vegetacao", "transição_vegetação"] },
   { key: "transicao_agropecuaria", label: "Pastagem, lavoura e mosaico de usos", codes: ["15", "19", "21"], sourceKeys: ["transicao_agropecuaria", "transição_agropecuária"] },
   { key: "transicao_silvicultura", label: "Silvicultura", codes: ["9"], sourceKeys: ["transicao_silvicultura", "transição_silvicultura"] },
   { key: "transicao_urbano_agua", label: "Área urbanizada, água e outros usos", codes: ["24", "25", "33"], sourceKeys: ["transicao_urbano_agua", "transição_urbano_agua"] },

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mapa — Observatório das Nascentes v.1.2.8</title>
+  <title>Mapa — Observatório das Nascentes v.1.2.10</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; }
@@ -88,15 +88,15 @@
       return Number.isFinite(number) ? number.toLocaleString('pt-BR') : escapeHtml(value);
     }
 
-    function lulcSourceFile(idNascente, periodoIndex) {
-      return String(Number(idNascente) + periodoIndex * 1326).padStart(5, '0');
+    // v.1.2.10: imagens sobre o relevo, em images/lulc_relevo_2016_2023/<ano>/<nnnn>.webp
+    function lulcSourceFile(idNascente, ano) {
+      return `${basePath}/images/lulc_relevo_2016_2023/${ano}/${String(Number(idNascente)).padStart(4, '0')}.webp`;
     }
 
     function renderHistoricoUsoCobertura(idNascente) {
       const anos = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
-      return `<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:100%;margin:8px 0 10px;">${anos.map((ano, index) => {
-        const fileNumber = lulcSourceFile(idNascente, index);
-        return `<figure style="margin:0;min-width:0;border:1px solid #ddd;border-radius:4px;background:#fff;overflow:hidden;"><figcaption style="text-align:center;color:#245269;background:#f3f8fb;border-bottom:1px solid #ddd;font-size:10px;font-weight:bold;padding:1px 0;">${ano}</figcaption><img loading="lazy" src="${basePath}/images/lulc_2016_2023/${fileNumber}.jpg" alt="Uso e cobertura da nascente ${escapeHtml(idNascente)} em ${ano}" style="display:block;width:100%;height:auto;aspect-ratio:110/99;object-fit:contain;background:#fff;"></figure>`;
+      return `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:100%;margin:8px 0 10px;">${anos.map((ano) => {
+        return `<figure style="margin:0;min-width:0;border:1px solid #ddd;border-radius:4px;background:#fff;overflow:hidden;"><figcaption style="text-align:center;color:#245269;background:#f3f8fb;border-bottom:1px solid #ddd;font-size:10px;font-weight:bold;padding:1px 0;">${ano}</figcaption><img loading="lazy" src="${lulcSourceFile(idNascente, ano)}" alt="Uso e cobertura da nascente ${escapeHtml(idNascente)} em ${ano}, sobre o relevo" style="display:block;width:100%;height:auto;background:#fff;"></figure>`;
       }).join('')}</div>`;
     }
 
@@ -118,16 +118,16 @@
       const registros = consultasMultiplasByGeoId[geoId] || [consulta];
       const classe = consulta.classe_predominante || {};
       const classesRows = (consulta.classes_mapbiomas || []).map((item) => `
-        <tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.classe)}</td><td>${formatNumber(item.area_m2)}</td><td>${formatNumber(item.percentual)}%</td></tr>
+        <tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.classe)}</td><td>${formatNumber(Math.round(item.area_m2))} m²</td><td>${formatNumber(item.percentual)}%</td></tr>
       `).join('');
       const propriedadesRows = registros.map((item) => `
-        <tr><td>${escapeHtml(item.cod_imovel || 'sem car')}</td><td>${formatNumber(item.area_imovel)}</td><td>${escapeHtml(item.situacao || '—')}</td><td>${escapeHtml(item.condicao_i || '—')}</td></tr>
+        <tr><td>${escapeHtml(item.cod_imovel || 'sem car')}</td><td>${item.num_area == null ? '—' : formatNumber(item.num_area) + ' ha'}</td><td>${escapeHtml(item.situacao || '—')}</td><td>${escapeHtml(item.condicao_i || '—')}</td></tr>
       `).join('');
 
       panel.innerHTML = `
         <button class="close-panel" type="button" onclick="document.getElementById('consultaPanel').style.display='none'">×</button>
         <h3>Consulta da nascente</h3>
-        <p><strong>Dados reais da planilha:</strong> 0001.xlsx</p>
+        <p><strong>Dados reais da planilha:</strong> 0001.xlsx, corrigida (v.1.2.10)</p>
         <p><strong>ID da nascente:</strong> ${escapeHtml(consulta.id_planilha)}</p>
         <p><strong>GeoID no mapa:</strong> ${escapeHtml(geoId)}</p>
         <p><strong>Validação espacial:</strong> distância do pareamento ${formatNumber(consulta.distancia_match_m)} m</p>
@@ -137,13 +137,13 @@
         <p><strong>Sigla:</strong> ${escapeHtml(consulta.tx_sigla || '—')}</p>
         <h4>Propriedade/CAR</h4>
         <p><strong>Registros/propriedades associados:</strong> ${registros.length}</p>
-        <table><thead><tr><th>CAR</th><th>Área imóvel</th><th>Situação</th><th>Condição</th></tr></thead><tbody>${propriedadesRows}</tbody></table>
-        <h4>MapBiomas no buffer de 50 m</h4>
+        <table><thead><tr><th>CAR</th><th>Área do imóvel (CAR)</th><th>Situação</th><th>Condição</th></tr></thead><tbody>${propriedadesRows}</tbody></table>
+        <h4>MapBiomas no buffer de 50 m (2023)</h4>
         <p><strong>Classe predominante:</strong> ${classe.codigo ? `${escapeHtml(classe.codigo)} — ${escapeHtml(classe.classe)} (${formatNumber(classe.percentual)}%)` : '—'}</p>
         <table><thead><tr><th>Cód.</th><th>Classe</th><th>Área</th><th>%</th></tr></thead><tbody>${classesRows || '<tr><td colspan="4">Sem classes informadas.</td></tr>'}</tbody></table>
         <h4>Histórico de uso e cobertura 2016–2023</h4>
         ${renderHistoricoUsoCobertura(consulta.id_planilha)}
-        <p class="muted">Histórico montado como 8 imagens lado a lado na mesma tira visual. Regra: arquivo_origem = N + k × 1326, k=0..7, da esquerda para a direita.</p>
+        <p class="muted">Classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, exagerado 2,5 vezes. Linha preta: APP de 50 m. Ponto azul: nascente.</p>
       `;
     }
 
@@ -157,7 +157,7 @@
       const classe = consulta.classe_predominante || {};
       const classesResumo = (consulta.classes_mapbiomas || [])
         .slice(0, 4)
-        .map((item) => `${item.codigo} — ${item.classe}: ${item.percentual}%`)
+        .map((item) => `${item.codigo} — ${item.classe}: ${formatNumber(item.percentual)}%`)
         .join('<br>');
       const outrasProps = registros.length > 1 ? `<br><strong>Registros/propriedades associados:</strong> ${registros.length}` : '';
       return `
@@ -168,15 +168,15 @@
         <strong>Zona APA:</strong> ${consulta.tx_zona || '—'}<br>
         <strong>Subzona:</strong> ${consulta.tx_subzona || '—'}<br>
         <strong>CAR/propriedade:</strong> ${consulta.cod_imovel || 'sem car'}<br>
-        <strong>Área do imóvel:</strong> ${consulta.area_imovel ?? '—'}<br>
-        <strong>Classe predominante:</strong> ${classe.codigo ? `${classe.codigo} — ${classe.classe} (${classe.percentual}%)` : '—'}
+        <strong>Área do imóvel (CAR):</strong> ${consulta.num_area == null ? '—' : formatNumber(consulta.num_area) + ' ha'}<br>
+        <strong>Classe predominante (2023):</strong> ${classe.codigo ? `${classe.codigo} — ${classe.classe} (${formatNumber(classe.percentual)}%)` : '—'}
         ${classesResumo ? `<br><strong>Classes MapBiomas no buffer:</strong><br>${classesResumo}` : ''}
         ${outrasProps}
       `;
     }
 
     async function carregarConsultas() {
-      const res = await fetch(`${basePath}/data/consultas_nascentes_propriedades.json`);
+      const res = await fetch(`${basePath}/data/consultas_nascentes_propriedades_v1_2_10.json`);
       if (!res.ok) throw new Error(`consultas nascentes/propriedades: ${res.status}`);
       const data = await res.json();
       consultaByGeoId = data.por_geo_id || {};
