@@ -28,6 +28,21 @@ const LIMIAR_TRANSICAO_M2 = 100;
 /* Régua: as imagens têm 801 px de largura no original e 1 m de altitude ocupa
    cos(55°)/0,25 px (vista inclinada a 55°, 0,25 m por pixel). A régua usa o triplo. */
 const PX_POR_M_ORIGINAL = Math.cos((55 * Math.PI) / 180) / 0.25;
+/* v.1.2.12: as séries usam blocos 3D girando (relevo3d.js). As imagens paradas ficam só como reserva,
+   para aparelhos sem WebGL ou se o 3D não carregar. */
+const MEIA_LARGURA_3D = 101; // metros da metade da largura de cada quadro 3D (o mesmo valor de relevo3d.js)
+const TEM_WEBGL = (() => {
+  try {
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("webgl2") || c.getContext("webgl");
+    if (!ctx) return false;
+    ctx.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch (erro) {
+    return false;
+  }
+})();
+const usar3d = () => TEM_WEBGL && window.OBS_3D !== false;
 const FATOR_REGUA = 3.75; // a régua usa 3,75 vezes a escala vertical das imagens (o triplo + 25%)
 
 /* ------------------------------------------------------------------ */
@@ -264,12 +279,26 @@ function imagemDaNascente(idNascente, ano) {
   return `${BASE}/${PASTA_IMAGENS}/${ano}/${String(Number(idNascente)).padStart(4, "0")}.webp`;
 }
 
+/* Proporção do quadro 3D: a altura depende do desnível (mesma conta de relevo3d.js). */
+function proporcao3d(dado) {
+  if (!dado) return "";
+  const t55 = (55 * Math.PI) / 180, hh = 100 * Math.sin(t55) + ((dado.alto - dado.baixo + 14) / 2) * Math.cos(t55) + 8;
+  return ` style="aspect-ratio:${MEIA_LARGURA_3D} / ${hh.toFixed(2)}"`;
+}
+
+/* Um ano de uma nascente: bloco 3D girando ou, sem 3D, a imagem parada. */
+function quadroDoAno(idNascente, ano, dado) {
+  const rotulo = esc(`${t("springN", { id: idNascente })} — ${ano}`);
+  const imagem = imagemDaNascente(idNascente, ano);
+  return usar3d()
+    ? `<canvas class="c3d" data-nascente="${Number(idNascente)}" data-ano="${ano}" data-img="${imagem}" width="1" height="1" role="img" aria-label="${rotulo}"${proporcao3d(dado)}></canvas>`
+    : `<img src="${imagem}" alt="${rotulo}" loading="lazy">`;
+}
+
 /* Sequência de 2016 a 2023 com a régua de altitudes no fim (à direita). */
 function serieDeAnos(idNascente, coordenadas, compacta = true) {
-  const figuras = ANOS_SERIE.map(
-    (ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption><img src="${imagemDaNascente(idNascente, ano)}" alt="${esc(`${t("springN", { id: idNascente })} — ${ano}`)}" loading="lazy"></figure>`,
-  ).join("");
   const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
+  const figuras = ANOS_SERIE.map((ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption>${quadroDoAno(idNascente, ano, dado)}</figure>`).join("");
   const regua = dado
     ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg></div>`
     : "";
@@ -286,11 +315,15 @@ function linhaDaSerie(idNascente, coordenadas, rotulo) {
 function desenharReguas(raiz, forcar = false) {
   const reguas = raiz.classList && raiz.classList.contains("regua") ? [raiz] : raiz.querySelectorAll(".regua");
   for (const regua of reguas) {
-    const img = regua.parentElement.querySelector(".lulc-strip-cell img");
-    const largura = img && img.clientWidth ? img.clientWidth : 90;
-    if (!forcar && regua.dataset.largura === String(largura)) continue;
-    regua.dataset.largura = String(largura);
-    const k = FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801); // px por metro
+    const quadro = regua.parentElement.querySelector(".lulc-strip-cell canvas, .lulc-strip-cell img");
+    const largura = quadro && quadro.clientWidth ? quadro.clientWidth : 90;
+    const em3d = quadro && quadro.tagName === "CANVAS";
+    if (!forcar && regua.dataset.largura === `${largura}${em3d ? "c" : "i"}`) continue;
+    regua.dataset.largura = `${largura}${em3d ? "c" : "i"}`;
+    // px por metro: 3,75 vezes a escala vertical do quadro ao lado (no 3D, o giro não muda a escala vertical)
+    const k = em3d
+      ? FATOR_REGUA * Math.cos((55 * Math.PI) / 180) * (largura / (2 * MEIA_LARGURA_3D))
+      : FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801);
     const alto = Number(regua.dataset.alto), baixo = Number(regua.dataset.baixo), nasc = Number(regua.dataset.nascente);
     const topo = 10, x = 12, W = 116, xd = 70; // xd: chave da diferença, à direita dos números
     const y = (z) => topo + (alto - z) * k;
@@ -337,6 +370,7 @@ function prepararReguas(raiz) {
     const regua = serie.querySelector(".regua");
     const img = serie.querySelector(".lulc-strip-cell img");
     if (regua && img) img.addEventListener("load", () => desenharReguas(regua), { once: true });
+    // no 3D, o quadro muda de altura quando os dados chegam; a largura (que dá a escala) não muda
   });
 }
 
@@ -525,7 +559,7 @@ function abaClassePredominante() {
 
 function abaTransicoes() {
   const raiz = gradeCarregando();
-  Promise.all([carregarConsultas(), carregarSerie()]).then(([dados, serie]) => {
+  Promise.all([carregarConsultas(), carregarSerie(), carregarCoordenadas()]).then(([dados, serie, coordenadas]) => {
     if (!dados || !serie) return;
     const grupos = agruparPorTransicao(dados, serie);
     raiz.className = "grid appendix-grid";
@@ -546,7 +580,7 @@ function abaTransicoes() {
         .map((r, i) => {
           const sinal = r.delta > 0 ? "+" : "−";
           const propriedade = Number(r.id_car) === 0 ? t("noCar") : `${r.id_car} · ${r.cod_imovel}`;
-          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption><img src="${imagemDaNascente(r.id_planilha, 2018)}" alt="${esc(t("springN", { id: r.id_planilha }))} — 2018" loading="lazy"></figure><figure><figcaption>2023</figcaption><img src="${imagemDaNascente(r.id_planilha, 2023)}" alt="${esc(t("springN", { id: r.id_planilha }))} — 2023" loading="lazy"></figure></div><div><p><strong>${i + 1}. ${esc(t("trSpring"))}</strong> ${esc(r.id_planilha)}</p><p><strong>${esc(t("trProperty"))}</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo[estado.idioma] || atual.tipo.pt)}:</strong> ${esc(t("trValues", { p1: pct(r.p2018), p2: pct(r.p2023) }))}</p><p><strong>${esc(t("trChange"))}</strong> ${esc(t("trChangeText", { s: sinal, pp: pct(Math.abs(r.p2023 - r.p2018)), m: num(Math.round(Math.abs(r.delta))) }))}</p></div></article>`;
+          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption>${quadroDoAno(r.id_planilha, 2018, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure><figure><figcaption>2023</figcaption>${quadroDoAno(r.id_planilha, 2023, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure></div><div><p><strong>${i + 1}. ${esc(t("trSpring"))}</strong> ${esc(r.id_planilha)}</p><p><strong>${esc(t("trProperty"))}</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo[estado.idioma] || atual.tipo.pt)}:</strong> ${esc(t("trValues", { p1: pct(r.p2018), p2: pct(r.p2023) }))}</p><p><strong>${esc(t("trChange"))}</strong> ${esc(t("trChangeText", { s: sinal, pp: pct(Math.abs(r.p2023 - r.p2018)), m: num(Math.round(Math.abs(r.delta))) }))}</p></div></article>`;
         })
         .join("");
     }
@@ -807,6 +841,20 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") document.querySelectorAll(".info .info-texto.visivel").forEach((c) => fecharInfo(c.parentElement));
 });
 window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").forEach(posicionarInfo), { passive: true });
+
+/* Se o 3D não funcionar, as séries voltam às imagens paradas e as réguas mudam de escala. */
+document.addEventListener("obs-3d-falhou", () => desenharReguas(document.body, true));
+setTimeout(() => {
+  if (window.Relevo3D || window.OBS_3D === false || !TEM_WEBGL) return;
+  window.OBS_3D = false; // o motor 3D não carregou: usa as imagens paradas
+  document.querySelectorAll("canvas.c3d").forEach((c) => {
+    const img = document.createElement("img");
+    img.src = c.dataset.img || "";
+    img.alt = c.getAttribute("aria-label") || "";
+    c.replaceWith(img);
+  });
+  desenharReguas(document.body, true);
+}, 15000);
 
 /* Abre a aba indicada no endereço (ex.: .../#Mapa). */
 const abaDoEndereco = decodeURIComponent(window.location.hash.replace("#", ""));

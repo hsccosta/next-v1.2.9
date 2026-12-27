@@ -106,3 +106,7 @@ html[data-tema="escuro"] .info:hover,html[data-tema="escuro"] .info:focus,html[d
 html[data-tema="escuro"] .info-texto{background:#212a33;color:#e8ebee;border-color:#3d5a75;box-shadow:0 8px 28px rgba(0,0,0,.6)}
 html[data-tema="escuro"] .info-texto b{color:#9fd0f5}
 html[data-tema="escuro"] .btn,html[data-tema="escuro"] .top-actions button{background:#1e88e5}
+
+/* ---- v.1.2.12: blocos 3D girando ---- */
+canvas.c3d{display:block;width:100%;height:auto;aspect-ratio:101/110;background:transparent}
+.transicao-par canvas.c3d{max-width:160px;margin:0 auto}

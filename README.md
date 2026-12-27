@@ -1,9 +1,9 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.11)
+# Observatório das Nascentes — APA de Campinas (v.1.2.12)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.11 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: imagens sobre o relevo sem exagero, régua de altitudes, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
-| v.1.2.11 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.11, aberta pela pasta do código. |
+| v.1.2.12 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo girando, régua de altitudes, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
+| v.1.2.12 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.12, aberta pela pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
@@ -13,21 +13,34 @@
   - `v1.2.9.html`, `_next/`, `404.html`, `index.txt`: a v.1.2.9 original.
   - `data/`: GeoJSON e planilha de consultas.
     - `consultas_nascentes_propriedades_v1_2_10.json`: a planilha 0001 corrigida, usada desde a v.1.2.10.
+    - `relevo3d/<nnnn>.json`: dados dos blocos 3D de cada nascente (alturas do MDE de 5 m em decímetros acima do ponto mais baixo, de -105 a +105 m, e os pontos mais alto, mais baixo e da nascente).
     - `nascentes_coord_altitudes.json`: latitude e longitude (SIRGAS 2000) de cada nascente e as altitudes da régua (ponto mais alto, mais baixo e a nascente, no círculo de 100 m, do Copernicus GLO-30).
     - `classes_50m_2016_2023.json`: área (m²) de cada classe MapBiomas no raio de 50 m de cada nascente, de 2016 a 2023.
     - `consultas_nascentes_propriedades.json`: a planilha antiga, usada só pela v.1.2.9 original.
   - `images/`
-    - `lulc_relevo_2016_2023/<ano>/<nnnn>.webp`: as imagens da versão atual (classes do MapBiomas sobre o relevo em 3D sem exagero, com os símbolos descritos abaixo; 240 px de largura, fundo transparente). `nnnn` é o número da nascente, de 0001 a 1326.
+    - `relevo3d/<nnnn>.webp`: a textura dos blocos 3D de cada nascente, com os 8 anos (4 colunas × 2 linhas, 2016–2019 em cima; 256 px por ano): classes do MapBiomas, curvas de 5 m, APP, seta do declive e contorno branco do que mudou.
+    - `lulc_relevo_2016_2023/<ano>/<nnnn>.webp`: as imagens paradas, usadas só quando o aparelho não mostra 3D (classes do MapBiomas sobre o relevo em 3D sem exagero, com os símbolos descritos abaixo; 240 px de largura, fundo transparente). `nnnn` é o número da nascente, de 0001 a 1326.
     - `lulc_2016_2023/`, `lulc_tiras_2016_2023/`, `transicoes_2018_2023/`: as imagens antigas, usadas só pela v.1.2.9 original.
 - `reconstruida/`: o código.
   - `textos.js`: textos da tela, traduções e listas fixas (abas, legenda, indicadores, tipos de transição).
   - `app.js`: dados, buscas e montagem das telas, com comentários em português.
   - `estilo.css`: o visual (CSS da v.1.2.9, com os ajustes da v.1.2.10 e da v.1.2.11 no fim, incluindo o modo escuro).
+  - `relevo3d.js`: o motor dos blocos 3D (three.js 0.160, em `vendor/`). Desenha com um só contexto WebGL todos os `<canvas class="c3d">` visíveis da página e do mapa; os que saem da tela liberam a memória.
   - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`. Recebe `?lang=pt|en|es`, `?tema=claro|escuro` e `?nascente=N` do app.
+
+- `ferramentas/`: `vista3d_final.py` (imagens paradas) e `prep_todas.py` (dados dos blocos 3D), que leem as imagens 2D do MapBiomas e o `mde_nascentes.npz`.
 
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
+
+## O que mudou na v.1.2.12 (27/12/2026)
+
+- **Séries em 3D:** em todas as abas (busca por nascente e por propriedade, Classe Predominante, Transições) e no painel do mapa, os anos aparecem como blocos 3D do relevo, sem exagero, vistos 55° acima do horizonte. Todos os blocos da página giram juntos e sem parar, uma volta a cada 28,8 s (30% mais rápido que o protótipo). Com "reduzir movimento" ligado no aparelho, ficam parados na vista do sul.
+- **Símbolos** iguais aos das imagens paradas: ▲ branco com borda preta (ponto mais alto do círculo de 100 m), ▼ preto com borda branca (mais baixo) e bolinha azul com borda branca (nascente), sempre de frente para quem olha; seta branca do declive, contorno branco do que mudou desde o ano anterior, APP de 50 m e curvas de 5 m na textura.
+- **Régua:** continua uma por sequência, à direita, 3,75 vezes a escala vertical dos blocos (o giro não muda essa escala), com a diferença à direita da chave.
+- **Reserva:** sem WebGL, ou se o 3D não carregar em 15 s, aparecem as imagens paradas da v.1.2.11.
+- **Peso:** cerca de 70 KB de textura e 5 KB de alturas por nascente, baixados só quando a série aparece na tela.
 
 ## O que mudou na v.1.2.11 (27/12/2026)
 

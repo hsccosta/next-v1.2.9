@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mapa — Observatório das Nascentes v.1.2.11</title>
+  <title>Mapa — Observatório das Nascentes v.1.2.12</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; }
@@ -33,7 +33,8 @@
     .anos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; width: 100%; margin: 8px 0 10px; }
     .anos figure { margin: 0; min-width: 0; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; }
     .anos figcaption { text-align: center; color: #245269; background: #f3f8fb; border-bottom: 1px solid #ddd; font-size: 10px; font-weight: bold; padding: 1px 0; }
-    .anos img { display: block; width: 100%; height: auto; }
+    .anos img, .anos canvas { display: block; width: 100%; height: auto; }
+    .anos canvas { aspect-ratio: 101 / 110; }
     @media (max-width: 760px) {
       .consulta-panel { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 48vh; }
       .status { bottom: calc(48vh + 18px); }
@@ -62,6 +63,8 @@
   <div class="status" id="status"></div>
   <aside class="consulta-panel" id="consultaPanel"></aside>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>window.OBS_BASE = '..';</script>
+  <script type="module" src="relevo3d.js"></script>
   <script>
     const basePath = '..'; // pasta onde ficam data/ e images/ (relativa a este arquivo)
     const parametros = new URLSearchParams(location.search);
@@ -83,7 +86,7 @@
         elevation: 'Altitude:', elevationText: 'nascente {z} m · mais alto {a} m · mais baixo {b} m (círculo de 100 m)', zoning: 'APA / zoneamento', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propriedade/CAR', linked: 'Propriedades associadas:', carCode: 'CAR', area: 'Área no CAR', status: 'Situação', condition: 'Condição', noCar: 'fora de imóveis do CAR',
         classes: 'MapBiomas no círculo de 50 m (2023)', predominant: 'Classe predominante:', code: 'Cód.', class: 'Classe', areaCol: 'Área', none: 'Sem classes informadas.',
-        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Ponto azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
+        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D girando juntos: classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
         notLinked: 'Nenhum registro da planilha foi associado a esta nascente.', carPopup: 'Propriedade {n}', carArea: 'Área declarada: {a} ha',
         springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
         situacao: { AT: 'Ativo', PE: 'Pendente', CA: 'Cancelado' },
@@ -97,7 +100,7 @@
         elevation: 'Elevation:', elevationText: 'spring {z} m · highest {a} m · lowest {b} m (100 m circle)', zoning: 'APA / zoning', zone: 'Zone:', subzone: 'Subzone:', acronym: 'Code:',
         property: 'Property/CAR', linked: 'Linked properties:', carCode: 'CAR', area: 'Area in the CAR', status: 'Status', condition: 'Condition', noCar: 'not in a CAR property',
         classes: 'MapBiomas in the 50 m circle (2023)', predominant: 'Predominant class:', code: 'Code', class: 'Class', areaCol: 'Area', none: 'No classes.',
-        history: 'Land use and land cover from 2016 to 2023', historyNote: 'MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue dot: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
+        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks that turn together: MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
         notLinked: 'No table row is linked to this spring.', carPopup: 'Property {n}', carArea: 'Declared area: {a} ha',
         springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
         situacao: { AT: 'Active', PE: 'Pending', CA: 'Cancelled' },
@@ -111,7 +114,7 @@
         elevation: 'Altitud:', elevationText: 'naciente {z} m · más alto {a} m · más bajo {b} m (círculo de 100 m)', zoning: 'APA / zonificación', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propiedad/CAR', linked: 'Propiedades asociadas:', carCode: 'CAR', area: 'Área en el CAR', status: 'Situación', condition: 'Condición', noCar: 'fuera de inmuebles del CAR',
         classes: 'MapBiomas en el círculo de 50 m (2023)', predominant: 'Clase predominante:', code: 'Cód.', class: 'Clase', areaCol: 'Área', none: 'Sin clases informadas.',
-        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Punto azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
+        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D que giran juntos: clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
         notLinked: 'Ningún registro de la planilla se asoció a esta naciente.', carPopup: 'Propiedad {n}', carArea: 'Área declarada: {a} ha',
         springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
         situacao: { AT: 'Activo', PE: 'Pendiente', CA: 'Cancelado' },
@@ -152,12 +155,18 @@
       return Number.isFinite(number) ? number.toLocaleString(LOCALE, { maximumFractionDigits: casas }) : escapeHtml(value);
     }
 
+    const tem3d = (() => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch (e) { return false; } })();
     function imagem(idNascente, ano) {
       return `${basePath}/images/lulc_relevo_2016_2023/${ano}/${String(Number(idNascente)).padStart(4, '0')}.webp`;
     }
     function renderHistorico(idNascente) {
       const anos = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
-      return `<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}</figcaption><img loading="lazy" src="${imagem(idNascente, ano)}" alt="${escapeHtml(m('springPopup', { n: idNascente }))} — ${ano}"></figure>`).join('')}</div>`;
+      // blocos 3D girando (relevo3d.js); sem WebGL, as imagens paradas
+      const rotulo = (ano) => `${escapeHtml(m('springPopup', { n: idNascente }))} — ${ano}`;
+      const quadro = (ano) => tem3d && window.OBS_3D !== false
+        ? `<canvas class="c3d" data-nascente="${Number(idNascente)}" data-ano="${ano}" data-img="${imagem(idNascente, ano)}" width="1" height="1" role="img" aria-label="${rotulo(ano)}"></canvas>`
+        : `<img loading="lazy" src="${imagem(idNascente, ano)}" alt="${rotulo(ano)}">`;
+      return `<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}</figcaption>${quadro(ano)}</figure>`).join('')}</div>`;
     }
     function linhaCoordenadas(idNascente) {
       const c = coordenadas[String(idNascente)];
