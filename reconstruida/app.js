@@ -31,6 +31,7 @@ const PX_POR_M_ORIGINAL = Math.cos((55 * Math.PI) / 180) / 0.25;
 /* v.1.2.12: as séries usam blocos 3D girando (relevo3d.js). As imagens paradas ficam só como reserva,
    para aparelhos sem WebGL ou se o 3D não carregar. */
 const MEIA_LARGURA_3D = 101; // metros da metade da largura de cada quadro 3D (o mesmo valor de relevo3d.js)
+const ELEVACAO_3D = (40 * Math.PI) / 180; // vista inicial dos blocos 3D, 40° acima do horizonte (relevo3d.js)
 const TEM_WEBGL = (() => {
   try {
     const c = document.createElement("canvas");
@@ -282,7 +283,7 @@ function imagemDaNascente(idNascente, ano) {
 /* Proporção do quadro 3D: a altura depende do desnível (mesma conta de relevo3d.js). */
 function proporcao3d(dado) {
   if (!dado) return "";
-  const t55 = (55 * Math.PI) / 180, hh = 100 * Math.sin(t55) + ((dado.alto - dado.baixo + 14) / 2) * Math.cos(t55) + 8;
+  const el = ELEVACAO_3D, hh = 100 * Math.sin(el) + ((dado.alto - dado.baixo + 14) / 2) * Math.cos(el) + 12;
   return ` style="aspect-ratio:${MEIA_LARGURA_3D} / ${hh.toFixed(2)}"`;
 }
 
@@ -318,11 +319,15 @@ function desenharReguas(raiz, forcar = false) {
     const quadro = regua.parentElement.querySelector(".lulc-strip-cell canvas, .lulc-strip-cell img");
     const largura = quadro && quadro.clientWidth ? quadro.clientWidth : 90;
     const em3d = quadro && quadro.tagName === "CANVAS";
-    if (!forcar && regua.dataset.largura === `${largura}${em3d ? "c" : "i"}`) continue;
-    regua.dataset.largura = `${largura}${em3d ? "c" : "i"}`;
-    // px por metro: 3,75 vezes a escala vertical do quadro ao lado (no 3D, o giro não muda a escala vertical)
+    const motor = em3d && window.Relevo3D ? window.Relevo3D : null;
+    const chave = `${largura}${em3d ? `c${motor ? motor.elevacaoGraus.toFixed(1) : ""}` : "i"}`; // muda com a inclinação
+    if (!forcar && regua.dataset.largura === chave) continue;
+    regua.dataset.largura = chave;
+    const rel = Number(regua.dataset.alto) - Number(regua.dataset.baixo);
+    // px por metro: 3,75 vezes a escala vertical do quadro ao lado. No 3D, o giro não muda essa escala;
+    // a inclinação muda, e a régua acompanha (evento obs-3d-angulo).
     const k = em3d
-      ? FATOR_REGUA * Math.cos((55 * Math.PI) / 180) * (largura / (2 * MEIA_LARGURA_3D))
+      ? FATOR_REGUA * (motor ? motor.escalaVertical(rel, largura) : Math.cos(ELEVACAO_3D) * (largura / (2 * MEIA_LARGURA_3D)))
       : FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801);
     const alto = Number(regua.dataset.alto), baixo = Number(regua.dataset.baixo), nasc = Number(regua.dataset.nascente);
     const topo = 10, x = 12, W = 116, xd = 70; // xd: chave da diferença, à direita dos números
@@ -844,6 +849,7 @@ window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").
 
 /* Se o 3D não funcionar, as séries voltam às imagens paradas e as réguas mudam de escala. */
 document.addEventListener("obs-3d-falhou", () => desenharReguas(document.body, true));
+document.addEventListener("obs-3d-angulo", () => desenharReguas(document.body)); // inclinação mudou pelo arraste
 setTimeout(() => {
   if (window.Relevo3D || window.OBS_3D === false || !TEM_WEBGL) return;
   window.OBS_3D = false; // o motor 3D não carregou: usa as imagens paradas

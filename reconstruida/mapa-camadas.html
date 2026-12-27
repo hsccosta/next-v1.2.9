@@ -34,7 +34,8 @@
     .anos figure { margin: 0; min-width: 0; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; }
     .anos figcaption { text-align: center; color: #245269; background: #f3f8fb; border-bottom: 1px solid #ddd; font-size: 10px; font-weight: bold; padding: 1px 0; }
     .anos img, .anos canvas { display: block; width: 100%; height: auto; }
-    .anos canvas { aspect-ratio: 101 / 110; }
+    .anos canvas { aspect-ratio: 101 / 110; cursor: grab; touch-action: pan-y; }
+    html.arrastando-3d, html.arrastando-3d * { cursor: grabbing !important; user-select: none; }
     @media (max-width: 760px) {
       .consulta-panel { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 48vh; }
       .status { bottom: calc(48vh + 18px); }
@@ -86,7 +87,7 @@
         elevation: 'Altitude:', elevationText: 'nascente {z} m · mais alto {a} m · mais baixo {b} m (círculo de 100 m)', zoning: 'APA / zoneamento', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propriedade/CAR', linked: 'Propriedades associadas:', carCode: 'CAR', area: 'Área no CAR', status: 'Situação', condition: 'Condição', noCar: 'fora de imóveis do CAR',
         classes: 'MapBiomas no círculo de 50 m (2023)', predominant: 'Classe predominante:', code: 'Cód.', class: 'Classe', areaCol: 'Área', none: 'Sem classes informadas.',
-        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D girando juntos: classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
+        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D girando juntos no sentido horário (arraste para girar ou inclinar; clique duplo volta ao início): classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
         notLinked: 'Nenhum registro da planilha foi associado a esta nascente.', carPopup: 'Propriedade {n}', carArea: 'Área declarada: {a} ha',
         springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
         situacao: { AT: 'Ativo', PE: 'Pendente', CA: 'Cancelado' },
@@ -100,7 +101,7 @@
         elevation: 'Elevation:', elevationText: 'spring {z} m · highest {a} m · lowest {b} m (100 m circle)', zoning: 'APA / zoning', zone: 'Zone:', subzone: 'Subzone:', acronym: 'Code:',
         property: 'Property/CAR', linked: 'Linked properties:', carCode: 'CAR', area: 'Area in the CAR', status: 'Status', condition: 'Condition', noCar: 'not in a CAR property',
         classes: 'MapBiomas in the 50 m circle (2023)', predominant: 'Predominant class:', code: 'Code', class: 'Class', areaCol: 'Area', none: 'No classes.',
-        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks that turn together: MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
+        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks that turn together clockwise (drag to turn or tilt them; double-click to go back to the start view): MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
         notLinked: 'No table row is linked to this spring.', carPopup: 'Property {n}', carArea: 'Declared area: {a} ha',
         springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
         situacao: { AT: 'Active', PE: 'Pending', CA: 'Cancelled' },
@@ -114,7 +115,7 @@
         elevation: 'Altitud:', elevationText: 'naciente {z} m · más alto {a} m · más bajo {b} m (círculo de 100 m)', zoning: 'APA / zonificación', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propiedad/CAR', linked: 'Propiedades asociadas:', carCode: 'CAR', area: 'Área en el CAR', status: 'Situación', condition: 'Condición', noCar: 'fuera de inmuebles del CAR',
         classes: 'MapBiomas en el círculo de 50 m (2023)', predominant: 'Clase predominante:', code: 'Cód.', class: 'Clase', areaCol: 'Área', none: 'Sin clases informadas.',
-        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D que giran juntos: clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
+        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D que giran juntos en sentido horario (arrastre para girar o inclinar; doble clic vuelve al inicio): clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
         notLinked: 'Ningún registro de la planilla se asoció a esta naciente.', carPopup: 'Propiedad {n}', carArea: 'Área declarada: {a} ha',
         springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
         situacao: { AT: 'Activo', PE: 'Pendiente', CA: 'Cancelado' },

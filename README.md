@@ -36,9 +36,10 @@ Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o c
 
 ## O que mudou na v.1.2.12 (27/12/2026)
 
-- **Séries em 3D:** em todas as abas (busca por nascente e por propriedade, Classe Predominante, Transições) e no painel do mapa, os anos aparecem como blocos 3D do relevo, sem exagero, vistos 55° acima do horizonte. Todos os blocos da página giram juntos e sem parar, uma volta a cada 28,8 s (30% mais rápido que o protótipo). Com "reduzir movimento" ligado no aparelho, ficam parados na vista do sul.
+- **Séries em 3D:** em todas as abas (busca por nascente e por propriedade, Classe Predominante, Transições) e no painel do mapa, os anos aparecem como blocos 3D do relevo, sem exagero, vistos 40° acima do horizonte (mais deitados que os 55° das imagens paradas). Todos os blocos da página giram juntos, no sentido horário, uma volta a cada 28,8 s (30% mais rápido que o protótipo).
+- **Arraste:** com o mouse, arrastar qualquer bloco para os lados gira e para cima ou para baixo inclina (de 15° a 85°) todos os blocos juntos; ao soltar, o giro continua. No celular, arrastar para os lados gira, e arrastar para cima ou para baixo rola a página. Clique duplo volta à vista inicial. Com "reduzir movimento" ligado no aparelho, os blocos não giram sozinhos, mas o arraste funciona.
 - **Símbolos** iguais aos das imagens paradas: ▲ branco com borda preta (ponto mais alto do círculo de 100 m), ▼ preto com borda branca (mais baixo) e bolinha azul com borda branca (nascente), sempre de frente para quem olha; seta branca do declive, contorno branco do que mudou desde o ano anterior, APP de 50 m e curvas de 5 m na textura.
-- **Régua:** continua uma por sequência, à direita, 3,75 vezes a escala vertical dos blocos (o giro não muda essa escala), com a diferença à direita da chave.
+- **Régua:** continua uma por sequência, à direita, 3,75 vezes a escala vertical dos blocos, com a diferença à direita da chave. O giro não muda essa escala; ao inclinar, a régua acompanha.
 - **Reserva:** sem WebGL, ou se o 3D não carregar em 15 s, aparecem as imagens paradas da v.1.2.11.
 - **Peso:** cerca de 70 KB de textura e 5 KB de alturas por nascente, baixados só quando a série aparece na tela.
 

@@ -6,8 +6,10 @@
  * do que mudou desde o ano anterior). ▲ branco = ponto mais alto, ▼ preto = mais baixo, bolinha azul = nascente;
  * os três são símbolos chapados, sempre de frente para quem olha e por cima do terreno.
  *
- * Todos os blocos giram juntos e sem parar, uma volta a cada 28,8 s (30% mais rápido que o protótipo).
- * Com "reduzir movimento" ligado no sistema, ficam parados na vista do sul (a mesma das imagens).
+ * Todos os blocos giram juntos, no sentido horário, uma volta a cada 28,8 s (30% mais rápido que o protótipo),
+ * vistos 40° acima do horizonte. Arrastar qualquer bloco com o mouse gira (para os lados) e inclina (para cima e
+ * para baixo) todos juntos; no toque, só gira. Clique duplo volta à vista inicial. Ao soltar, o giro continua.
+ * Com "reduzir movimento" ligado no sistema, não giram sozinhos (o arraste continua).
  * Dados: <base>/data/relevo3d/NNNN.json e <base>/images/relevo3d/NNNN.webp (feitos por prep_todas.py).
  * Se o aparelho não tiver WebGL, cada canvas volta a ser a imagem parada (atributo data-img).
  */
@@ -15,10 +17,22 @@ import * as THREE from "./vendor/three.module.min.js";
 
 const BASE = window.OBS_BASE || "..";
 const R = 100, NR = 36, NS = 96, BASE_BLOCO = 14;
-const INCL = (55 * Math.PI) / 180;           // vista 55° acima do horizonte, como as imagens
+const GRAU = Math.PI / 180;
+const ELEVACAO_INICIAL = 40 * GRAU;           // vista 40° acima do horizonte (as imagens paradas usam 55°)
+const ELEVACAO_MIN = 15 * GRAU, ELEVACAO_MAX = 85 * GRAU;
+const GIRO_POR_PX = 0.6 * GRAU, INCLINACAO_POR_PX = 0.35 * GRAU; // sensibilidade do arraste
 const MEIA_LARGURA = 101;                    // metros da metade da largura do quadro (o círculo tem 100 m de raio)
 const VELOCIDADE = ((2 * Math.PI) / 60) * 1.6 * 1.3; // rad/s: protótipo (1,6) + 30% => uma volta em 28,8 s
 const MAX_NASCENTES_EM_MEMORIA = 60;
+
+/* Altura (m) da metade do quadro para um desnível e uma inclinação; a proporção do quadro fica a da vista inicial
+   e, se a inclinação pedir mais altura, o quadro se afasta (mostra o bloco menor). */
+const alturaNecessaria = (rel, el) => R * Math.sin(el) + ((rel + BASE_BLOCO) / 2) * Math.cos(el) + 12; // 12 m de folga para os símbolos
+function enquadramento(rel, el) {
+  const hh0 = alturaNecessaria(rel, ELEVACAO_INICIAL), hh = Math.max(alturaNecessaria(rel, el), hh0);
+  return { hh0, hh, hw: (hh * MEIA_LARGURA) / hh0 };
+}
+const vista = { azimute: 0, elevacao: ELEVACAO_INICIAL }; // a mesma para todos os blocos da página
 
 const reduzirMovimento = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
@@ -73,7 +87,7 @@ if (renderer) {
     return { m, ordem };
   };
   function triangulo(cima, cor, corBorda) {
-    const h = 16, w = h / Math.sqrt(3);
+    const h = 14, w = h / Math.sqrt(3);
     const geo = (escala) => {
       const f = new THREE.Shape(), hh = h * escala, ww = w * escala; // centroide no ponto
       if (cima) { f.moveTo(-ww, -hh / 3); f.lineTo(ww, -hh / 3); f.lineTo(0, (2 * hh) / 3); }
@@ -159,8 +173,8 @@ if (renderer) {
     geoLado.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
     geoLado.setIndex(li);
     geoLado.computeVertexNormals();
-    // marcadores nos mesmos pontos das imagens, afastados da borda como lá
-    const lim = 99.2 - 6 - 1.5;
+    // marcadores nos mesmos pontos das imagens, afastados da borda o bastante para o símbolo caber no quadro
+    const lim = 90;
     const recua = ([x, y]) => { const r = Math.hypot(x, y); return r <= lim ? [x, y] : [(x * lim) / r, (y * lim) / r]; };
     const [ax, ay] = recua(d.alto), [bx, by] = recua(d.baixo);
     const rel = d.alto[2] - d.baixo[2];
@@ -169,7 +183,8 @@ if (renderer) {
       alto: new THREE.Vector3(ax, h(ax, ay), -ay),
       baixo: new THREE.Vector3(bx, h(bx, by), -by),
       nasc: new THREE.Vector3(0, h(0, 0), 0),
-      hh: R * Math.sin(INCL) + ((rel + BASE_BLOCO) / 2) * Math.cos(INCL) + 8,
+      rel,
+      hh: alturaNecessaria(rel, ELEVACAO_INICIAL),
       alvoY: (rel - BASE_BLOCO) / 2,
     };
   }
@@ -291,18 +306,60 @@ if (renderer) {
   procurar(document.body);
   new MutationObserver((mudancas) => mudancas.forEach((m) => m.addedNodes.forEach(procurar))).observe(document.body, { childList: true, subtree: true });
 
+  /* ---------- Arraste: gira e inclina todos os blocos juntos ---------- */
+  let arrasto = null, avisoAngulo = 0;
+  function avisarAngulo() {
+    // a régua do app acompanha a inclinação; avisa sem pressa para não redesenhar a cada movimento
+    clearTimeout(avisoAngulo);
+    avisoAngulo = setTimeout(() => document.dispatchEvent(new Event("obs-3d-angulo")), 120);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest ? e.target.closest("canvas.c3d") : null;
+    if (!c || e.button > 0) return;
+    arrasto = { id: e.pointerId, x: e.clientX, y: e.clientY, toque: e.pointerType === "touch" };
+    try { c.setPointerCapture(e.pointerId); } catch (erro) { /* sem captura, segue pelo documento */ }
+    document.documentElement.classList.add("arrastando-3d");
+    if (!arrasto.toque) e.preventDefault(); // não seleciona texto
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!arrasto || e.pointerId !== arrasto.id) return;
+    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y;
+    arrasto.x = e.clientX;
+    arrasto.y = e.clientY;
+    vista.azimute -= dx * GIRO_POR_PX; // puxar para a direita leva a frente do bloco para a direita
+    if (!arrasto.toque && dy) {
+      vista.elevacao = Math.min(ELEVACAO_MAX, Math.max(ELEVACAO_MIN, vista.elevacao + dy * INCLINACAO_POR_PX));
+      avisarAngulo();
+    }
+    pendente = true;
+  });
+  const soltar = (e) => {
+    if (!arrasto || e.pointerId !== arrasto.id) return;
+    arrasto = null;
+    document.documentElement.classList.remove("arrastando-3d");
+  };
+  document.addEventListener("pointerup", soltar);
+  document.addEventListener("pointercancel", soltar);
+  document.addEventListener("dblclick", (e) => {
+    if (!(e.target.closest && e.target.closest("canvas.c3d"))) return;
+    vista.azimute = 0; // vista inicial: do sul, 40° acima do horizonte
+    vista.elevacao = ELEVACAO_INICIAL;
+    avisarAngulo();
+    pendente = true;
+  });
+
   /* ---------- Desenho: todos com o mesmo ângulo, ~30 quadros por segundo ---------- */
-  const inicio = performance.now();
   let ultimo = 0;
   function desenhar(agora) {
     requestAnimationFrame(desenhar);
-    if (document.hidden || !visiveis.size) return;
-    const parado = reduzirMovimento.matches;
+    const passo = Math.min(Math.max(agora - ultimo, 0), 100) / 1000;
+    const parado = reduzirMovimento.matches || arrasto !== null;
+    if (document.hidden || !visiveis.size) { ultimo = agora; return; }
     if (parado ? !pendente : agora - ultimo < 33) return;
     ultimo = agora;
     pendente = false;
-    const teta = parado ? 0 : -VELOCIDADE * ((agora - inicio) / 1000); // começa na vista do sul
-    const polar = Math.PI / 2 - INCL;
+    if (!parado) vista.azimute += VELOCIDADE * passo; // azimute crescendo = blocos girando no sentido horário (vistos de cima)
+    const teta = vista.azimute, polar = Math.PI / 2 - vista.elevacao;
     for (const c of visiveis) {
       if (!c.isConnected) { visiveis.delete(c); observaVisivel.unobserve(c); observaTamanho.unobserve(c); continue; }
       const rec = recursos.get(c.dataset.nascente);
@@ -318,10 +375,11 @@ if (renderer) {
       marcaAlto.position.copy(rec.alto);
       marcaBaixo.position.copy(rec.baixo);
       marcaNascente.position.copy(rec.nasc);
-      cam.top = rec.hh;
-      cam.bottom = -rec.hh;
-      cam.left = -MEIA_LARGURA;
-      cam.right = MEIA_LARGURA;
+      const q = enquadramento(rec.rel, vista.elevacao);
+      cam.top = q.hh;
+      cam.bottom = -q.hh;
+      cam.left = -q.hw;
+      cam.right = q.hw;
       cam.updateProjectionMatrix();
       cam.position.set(1000 * Math.sin(polar) * Math.sin(teta), rec.alvoY + 1000 * Math.cos(polar), 1000 * Math.sin(polar) * Math.cos(teta));
       cam.lookAt(0, rec.alvoY, 0);
@@ -345,6 +403,16 @@ if (renderer) {
     pendente = true;
   });
 
-  window.Relevo3D = { versao: "1.2.12", meiaLargura: MEIA_LARGURA, segundosPorVolta: (2 * Math.PI) / VELOCIDADE, get desenhando() { return visiveis.size; }, get emMemoria() { return recursos.size; } };
+  window.Relevo3D = {
+    versao: "1.2.12",
+    meiaLargura: MEIA_LARGURA,
+    segundosPorVolta: (2 * Math.PI) / VELOCIDADE,
+    get elevacaoGraus() { return vista.elevacao / GRAU; },
+    get azimuteGraus() { return vista.azimute / GRAU; },
+    get desenhando() { return visiveis.size; },
+    get emMemoria() { return recursos.size; },
+    // px por metro de altura num quadro de "largura" px, para a régua (desnível "rel" em m)
+    escalaVertical(rel, largura) { return (Math.cos(vista.elevacao) * largura) / (2 * enquadramento(rel, vista.elevacao).hw); },
+  };
   document.dispatchEvent(new Event("obs-3d-pronto"));
 }
