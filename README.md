@@ -1,36 +1,54 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.10)
+# Observatório das Nascentes — APA de Campinas (v.1.2.11)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.10 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável, com as imagens sobre o relevo em 3D e a planilha corrigida. Mesmo código de `reconstruida/`. |
-| v.1.2.10 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.10, aberta pela pasta do código. |
+| v.1.2.11 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: imagens sobre o relevo sem exagero, régua de altitudes, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
+| v.1.2.11 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.11, aberta pela pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
 
 - `/` (raiz)
-  - `index.html`: abre a v.1.2.10 (carrega os arquivos de `reconstruida/` com `window.OBS_BASE = "."`).
+  - `index.html`: abre a versão atual (carrega os arquivos de `reconstruida/` com `window.OBS_BASE = "."`).
   - `v1.2.9.html`, `_next/`, `404.html`, `index.txt`: a v.1.2.9 original.
   - `data/`: GeoJSON e planilha de consultas.
-    - `consultas_nascentes_propriedades_v1_2_10.json`: a planilha 0001 corrigida, usada pela v.1.2.10.
+    - `consultas_nascentes_propriedades_v1_2_10.json`: a planilha 0001 corrigida, usada desde a v.1.2.10.
+    - `nascentes_coord_altitudes.json`: latitude e longitude (SIRGAS 2000) de cada nascente e as altitudes da régua (ponto mais alto, mais baixo e a nascente, no círculo de 100 m, do Copernicus GLO-30).
     - `classes_50m_2016_2023.json`: área (m²) de cada classe MapBiomas no raio de 50 m de cada nascente, de 2016 a 2023.
     - `consultas_nascentes_propriedades.json`: a planilha antiga, usada só pela v.1.2.9 original.
   - `images/`
-    - `lulc_relevo_2016_2023/<ano>/<nnnn>.webp`: as imagens da v.1.2.10 (classes do MapBiomas sobre o relevo em 3D, 240 px de largura, fundo transparente). `nnnn` é o número da nascente, de 0001 a 1326.
+    - `lulc_relevo_2016_2023/<ano>/<nnnn>.webp`: as imagens da versão atual (classes do MapBiomas sobre o relevo em 3D sem exagero, com os símbolos descritos abaixo; 240 px de largura, fundo transparente). `nnnn` é o número da nascente, de 0001 a 1326.
     - `lulc_2016_2023/`, `lulc_tiras_2016_2023/`, `transicoes_2018_2023/`: as imagens antigas, usadas só pela v.1.2.9 original.
 - `reconstruida/`: o código.
   - `textos.js`: textos da tela, traduções e listas fixas (abas, legenda, indicadores, tipos de transição).
   - `app.js`: dados, buscas e montagem das telas, com comentários em português.
-  - `estilo.css`: o visual (CSS da v.1.2.9, com os ajustes da v.1.2.10 no fim).
-  - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`.
+  - `estilo.css`: o visual (CSS da v.1.2.9, com os ajustes da v.1.2.10 e da v.1.2.11 no fim, incluindo o modo escuro).
+  - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`. Recebe `?lang=pt|en|es` e `?tema=claro|escuro` do app.
 
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
 
+## O que mudou na v.1.2.11 (27/12/2026)
+
+- **Imagens sem exagero:** as 10.608 imagens foram refeitas com o relevo na escala real (1 vez). Os símbolos são os mesmos em todas:
+  - ponto azul: a nascente; linha preta: a APP de 50 m;
+  - ▲ branco com borda preta: o ponto mais alto do círculo de 100 m; ▼ preto com borda branca: o ponto mais baixo;
+  - curvas de nível a cada 5 m (linhas finas escuras);
+  - seta branca saindo da nascente: para onde o terreno desce, em média, no círculo de 100 m (não é o caminho exato da água);
+  - contorno branco: as áreas que mudaram de classe desde o ano anterior (2016 não tem, por ser o primeiro ano).
+  
+  As originais (801 px) estão em `C:\Users\DELL\Downloads\lulc_relevo_sem_exagero`, com o script em `_script\vista3d_final.py`; as cópias WebP de 240 px estão em `lulc_relevo_sem_exagero_web` e no site (cerca de 130 MB).
+- **Régua de altitudes:** uma régua no fim de cada sequência de 2016 a 2023, à direita, com o ponto mais alto, a nascente e o ponto mais baixo e a diferença em metros. Ela usa o triplo da escala vertical das imagens. Os números ficam sempre na ordem real (o mais alto em cima).
+- **Latitude e longitude** de cada nascente (graus decimais, SIRGAS 2000), com um link para o OpenStreetMap, na busca por nascente e no painel e nos balões do mapa.
+- **Ícones ⓘ:** cada informação tem uma explicação com a fonte. No computador, aparece ao passar o mouse; no celular, ao tocar no ícone (tocar fora fecha). A aba **Sobre** reúne as fontes.
+- **Modo claro e escuro:** botão nos Atalhos. Na primeira visita, o app segue o modo do sistema; depois, guarda a escolha neste navegador. O mapa também muda.
+- **Idiomas:** PT, EN e ES traduzem todas as abas, a legenda, as explicações e o mapa. O app guarda o idioma escolhido. O inglês segue o estilo do ASD-STE100.
+- **Listas longas:** a aba Classe Predominante tem até 1.033 nascentes numa lista; as réguas agora são desenhadas uma a uma, sem travar a página.
+
 ## O que mudou na v.1.2.10 (27/12/2026)
 
-- **Imagens:** as faixas de 2016 a 2023 usam as imagens novas sobre o relevo em 3D (feitas pelo Albers a partir do MapBiomas 10 m e do Copernicus GLO-30, com relevo exagerado 2,5 vezes). As originais, de 801 px e 1 GB no total, estão em `C:\Users\DELL\Downloads\lulc_relevo`; o site usa cópias WebP de 240 px (cerca de 86 MB).
+- **Imagens:** as faixas de 2016 a 2023 usavam as imagens novas sobre o relevo em 3D (feitas pelo Albers a partir do MapBiomas 10 m e do Copernicus GLO-30, com relevo exagerado 2,5 vezes). As originais, de 801 px e 1 GB no total, estão em `C:\Users\DELL\Downloads\lulc_relevo`. A v.1.2.11 trocou estas imagens pelas sem exagero.
 - **Planilha 0001 corrigida** (cópia `0001_corrigida.xlsx`, com a aba `correcoes`):
   - 123 linhas tinham o X sem a vírgula decimal (por exemplo, 2.958.870.000.000.000 em vez de 295.887,03).
   - As áreas das classes somavam de 8.601 a 8.760 m², mais que o círculo de 50 m (7.854 m²), e as porcentagens somavam de 100% a 231%. Elas foram recalculadas para 2023 (o ano que a planilha representa) com os mesmos rasters das imagens.

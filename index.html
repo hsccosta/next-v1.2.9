@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Observatório das Nascentes v.1.2.10</title>
+<title>Observatório das Nascentes v.1.2.11</title>
 <meta name="description" content="Observatório das Nascentes — APA de Campinas: uso e cobertura da terra de 2016 a 2023 nas 1.326 nascentes da APA, sobre o relevo.">
 <link rel="icon" href="logo-observatorio-nascentes.webp">
 <link rel="preload" as="image" href="logo-observatorio-nascentes.webp">
@@ -13,6 +13,12 @@
   window.OBS_BASE = ".";
   window.OBS_MAPA = "reconstruida/mapa-camadas.html";
   window.OBS_ANTERIOR = "v1.2.9.html";
+</script>
+<script>
+  /* Aplica o tema salvo (ou o do sistema) antes de desenhar, para não piscar. */
+  (function () { var t = null; try { t = localStorage.getItem("obs_tema"); } catch (e) {}
+    if (t !== "claro" && t !== "escuro") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+    document.documentElement.setAttribute("data-tema", t); })();
 </script>
 </head>
 <body>

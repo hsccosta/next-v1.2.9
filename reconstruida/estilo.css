@@ -15,3 +15,94 @@ body,button,h1,h2,h3,h4,h5,input,label,select,textarea{font-family:Times New Rom
 @media (max-width:760px){.appendix-transition-item.transicao-item{grid-template-columns:1fr}.transicao-par{max-width:320px}}
 /* A faixa ocupa 100% da largura já contando o contorno (antes passava 14 px da borda). */
 .lulc-symmetric-strip{box-sizing:border-box}
+/* ---- v.1.2.11 ---- */
+/* Sequência de 8 anos + régua de altitudes à direita */
+.serie{display:flex;align-items:flex-end;gap:8px}
+.serie .lulc-symmetric-strip{flex:1 1 auto;min-width:0}
+.regua{flex:0 0 100px;display:flex;flex-direction:column;align-items:flex-start;color:#245269;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.regua-topo{margin-bottom:2px}
+.regua-svg{display:block;overflow:visible}
+.regua-linha{stroke:currentColor;stroke-width:1.6;stroke-dasharray:4 3}
+.regua-guia{stroke:currentColor;stroke-width:.8;opacity:.55}
+.regua-texto{fill:currentColor;font-size:12px}
+.regua-alto{fill:#fff;stroke:#111;stroke-width:1.5}
+.regua-baixo{fill:#111;stroke:#fff;stroke-width:1.2}
+.regua-nasc-borda{fill:#fff;stroke:#08306b;stroke-width:.8}
+.regua-nasc{fill:#08306b}
+.regua-dif{font-size:12px;line-height:1.2;margin-top:2px}
+.regua-dif strong{font-size:16px}
+@media (max-width:760px){.serie .lulc-symmetric-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.regua{flex-basis:84px}}
+/* Ícone ⓘ e sua explicação */
+.info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:4px;border:1.5px solid #42a5f5;border-radius:50%;color:#1e88e5;font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:help;vertical-align:middle;box-sizing:border-box;user-select:none}
+.info:hover,.info:focus,.info.fixo{background:#42a5f5;color:#fff;outline:none}
+.info-texto{display:none;position:fixed;z-index:1000;box-sizing:border-box;background:#fff;color:#222;border:1px solid #b9d7ef;border-radius:8px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.2);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-style:normal;font-weight:400;text-align:left;white-space:normal;cursor:auto}
+.info-texto.visivel{display:block}
+.info-texto b{color:#245269}
+label .info,h3 .info,h5 .info{font-weight:700}
+.sobre ul{padding-left:20px;line-height:1.5}
+.sobre-explicacoes li{margin:8px 0}
+button.light-mode-pill{cursor:pointer;font-family:inherit}
+
+/* ---- Modo escuro ---- */
+html[data-tema="escuro"]{color-scheme:dark}
+html[data-tema="escuro"] body{background:#14181d;color:#e4e7ea}
+html[data-tema="escuro"] .titulo-principal{color:#64b5f6}
+html[data-tema="escuro"] .titulo-principal span{color:#eef1f4}
+html[data-tema="escuro"] .side,html[data-tema="escuro"] .appendix-side{background:#1c2229;border-color:#323b45}
+html[data-tema="escuro"] input,html[data-tema="escuro"] select,html[data-tema="escuro"] textarea{background:#10151a;color:#e8ebee;border-color:#3b4652}
+html[data-tema="escuro"] .appendix-side input,html[data-tema="escuro"] .appendix-side select{background:#10151a}
+html[data-tema="escuro"] .tabbtn{background:#1c2229;border-color:#323b45;color:#64b5f6}
+html[data-tema="escuro"] .tabbtn.active{background:#27313b;color:#fff;border-color:#3d6a8f}
+html[data-tema="escuro"] .alert{background:#11314a;color:#cfe6f8;border-color:#245a80}
+html[data-tema="escuro"] .milestone-strip{background:#0f2638;border-color:#245a80;color:#cfe6f8}
+html[data-tema="escuro"] .backend-strip{background:#13261a;border-color:#2e5a38;color:#cfe6d4}
+html[data-tema="escuro"] .clarity-box{background:#2d2514;border-color:#8a6a2a;color:#f0dfb6}
+html[data-tema="escuro"] .card{background:#1c2229;border-color:#323b45}
+html[data-tema="escuro"] .card h4,html[data-tema="escuro"] .card h5{color:#82c1f2}
+html[data-tema="escuro"] .metric{color:#66bb6a}
+html[data-tema="escuro"] .muted{color:#a9b2bb}
+html[data-tema="escuro"] .badge-plan{background:#0e2b48;color:#9fd0f5}
+html[data-tema="escuro"] .badge-ok{background:#12301a;color:#a5d6a7}
+html[data-tema="escuro"] .mini-table{border-color:#323b45}
+html[data-tema="escuro"] .mini-table div{border-color:#2a323b}
+html[data-tema="escuro"] .mini-table .head{background:#22303c;color:#bcdcf5}
+html[data-tema="escuro"] .placeholder,html[data-tema="escuro"] pre{background:#1a2026;color:#cfd5da;border-color:#323b45}
+html[data-tema="escuro"] .appendix-text-card{background:#1a2026;border-color:#323b45}
+html[data-tema="escuro"] .appendix-text-card pre{color:#e4e7ea}
+html[data-tema="escuro"] .appendix-list-heading h3,html[data-tema="escuro"] .appendix-report-panel h3{color:#eef1f4;border-color:#2a323b}
+html[data-tema="escuro"] .appendix-report-panel{background:transparent}
+html[data-tema="escuro"] .appendix-detail-box{color:#e4e7ea}
+html[data-tema="escuro"] .appendix-row-label{color:#d6dbe0}
+html[data-tema="escuro"] .appendix-lulc-row{border-color:#2a323b}
+html[data-tema="escuro"] .appendix-lulc-row .lulc-symmetric-strip{background:#1a2026;border-color:#323b45}
+html[data-tema="escuro"] .lulc-strip-cell{background:transparent;border-color:#323b45}
+html[data-tema="escuro"] .lulc-strip-cell img{background:transparent}
+html[data-tema="escuro"] .lulc-strip-cell figcaption,html[data-tema="escuro"] .appendix-lulc-row .lulc-strip-cell figcaption{background:transparent;color:#cfd5da;border-color:#323b45}
+html[data-tema="escuro"] .property-id-card{background:#1a2026;border-color:#2c4a63}
+html[data-tema="escuro"] .property-number-large{color:#9fd0f5}
+html[data-tema="escuro"] .car-code-small{color:#a9b2bb}
+html[data-tema="escuro"] .appendix-blue-value{color:#64b5f6}
+html[data-tema="escuro"] .rank-button{background:#1c2229;color:#9fd0f5;border-color:#2c4a63}
+html[data-tema="escuro"] .rank-button.active{background:#1e88e5;color:#fff}
+html[data-tema="escuro"] .mobile-light-sketch{background:linear-gradient(180deg,#1a2129,#151b21);border-color:#2c4a63;box-shadow:none}
+html[data-tema="escuro"] .mobile-light-sketch h3{color:#9fd0f5}
+html[data-tema="escuro"] .mobile-light-sketch p{color:#c3cad1}
+html[data-tema="escuro"] .mobile-action-card{background:#1c2229;color:#9fd0f5;border-color:#2c4a63}
+html[data-tema="escuro"] .mobile-action-card span{color:#a9b2bb}
+html[data-tema="escuro"] .language-pill{background:#1c2229;color:#9fd0f5;border-color:#2c4a63}
+html[data-tema="escuro"] .language-pill.active{background:#1e88e5;color:#fff;border-color:#1e88e5}
+html[data-tema="escuro"] .light-mode-pill{background:#2d2514;color:#f0dfb6;border-color:#8a6a2a}
+html[data-tema="escuro"] .swatch{border-color:#9aa4ad}
+html[data-tema="escuro"] .map-frame{border-color:#323b45;background:#1c2229}
+html[data-tema="escuro"] .map-overlay-title{background:rgba(20,24,29,.92);color:#e4e7ea;border-color:#323b45}
+html[data-tema="escuro"] a{color:#64b5f6}
+html[data-tema="escuro"] a.btn,html[data-tema="escuro"] .top-actions a{color:#fff}
+html[data-tema="escuro"] hr{border-color:#323b45}
+html[data-tema="escuro"] .transicao-par figcaption{color:#9fd0f5}
+html[data-tema="escuro"] .regua{color:#bcdcf5}
+html[data-tema="escuro"] .regua-alto{stroke:#000}
+html[data-tema="escuro"] .info{color:#82c1f2;border-color:#64b5f6}
+html[data-tema="escuro"] .info:hover,html[data-tema="escuro"] .info:focus,html[data-tema="escuro"] .info.fixo{background:#1e88e5;color:#fff}
+html[data-tema="escuro"] .info-texto{background:#212a33;color:#e8ebee;border-color:#3d5a75;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+html[data-tema="escuro"] .info-texto b{color:#9fd0f5}
+html[data-tema="escuro"] .btn,html[data-tema="escuro"] .top-actions button{background:#1e88e5}

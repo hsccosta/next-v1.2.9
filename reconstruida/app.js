@@ -1,16 +1,14 @@
 /* =====================================================================
    Observatório das Nascentes — APA de Campinas
-   Lógica do aplicativo (v.1.2.10, a partir da reconstrução da v.1.2.9)
+   Lógica do aplicativo (v.1.2.11, a partir da reconstrução da v.1.2.9)
 
-   Reescrito a partir do build publicado do Next.js, que não tinha o
-   código-fonte. Faz o mesmo que a v.1.2.9: mesmas telas, textos, dados
-   e regras de busca. Não precisa de compilação: basta abrir index.html
-   num servidor web (GitHub Pages, por exemplo).
+   Não precisa de compilação: basta abrir index.html num servidor web
+   (GitHub Pages, por exemplo).
 
    Arquivos:
-     textos.js  -> textos, listas fixas e traduções
+     textos.js  -> textos nos 3 idiomas, explicações dos ícones ⓘ e listas fixas
      app.js     -> este arquivo: dados, buscas e montagem das telas
-     estilo.css -> visual (o mesmo CSS da v.1.2.9)
+     estilo.css -> visual (CSS da v.1.2.9 + ajustes, modo escuro no fim)
      mapa-camadas.html -> o mapa interativo (Leaflet)
    ===================================================================== */
 
@@ -18,18 +16,58 @@
    reconstruida/index.html usa ".."; o index.html da raiz do site define
    window.OBS_BASE = "." antes de carregar este arquivo. */
 const BASE = window.OBS_BASE || "..";
-
 const MAPA_URL = window.OBS_MAPA || "mapa-camadas.html";
-const LINK_BASE_ANTERIOR = window.OBS_ANTERIOR || "../v1.2.9.html"; // a v.1.2.9 original (o link da v.1.2.3 dava 404)
-const TOTAL_NASCENTES = 1326;
+const LINK_BASE_ANTERIOR = window.OBS_ANTERIOR || "../v1.2.9.html";
 
-/* Dados e imagens da v.1.2.10 */
 const ARQUIVO_CONSULTAS = "data/consultas_nascentes_propriedades_v1_2_10.json"; // planilha 0001 corrigida
-const ARQUIVO_SERIE = "data/classes_50m_2016_2023.json"; // área de cada classe por ano, raio de 50 m
-const PASTA_IMAGENS = "images/lulc_relevo_2016_2023"; // <ano>/<nnnn>.webp, relevo 3D
-/* Mudança mínima para contar como transição: 100 m², o tamanho de um pixel
-   do MapBiomas 10 m (os rasters de 1 m são reamostrados do de 10 m). */
+const ARQUIVO_SERIE = "data/classes_50m_2016_2023.json"; // área de cada classe por ano, círculo de 50 m
+const ARQUIVO_COORDENADAS = "data/nascentes_coord_altitudes.json"; // lat/long e altitudes
+const PASTA_IMAGENS = "images/lulc_relevo_2016_2023"; // <ano>/<nnnn>.webp, 240 px, sem exagero
+/* Mudança mínima para contar como transição: 100 m², um pixel do MapBiomas 10 m. */
 const LIMIAR_TRANSICAO_M2 = 100;
+/* Régua: as imagens têm 801 px de largura no original e 1 m de altitude ocupa
+   cos(55°)/0,25 px (vista inclinada a 55°, 0,25 m por pixel). A régua usa o triplo. */
+const PX_POR_M_ORIGINAL = Math.cos((55 * Math.PI) / 180) / 0.25;
+const FATOR_REGUA = 3;
+
+/* ------------------------------------------------------------------ */
+/* Estado: aba, idioma, tema e o que foi digitado em cada aba           */
+/* ------------------------------------------------------------------ */
+
+function lerPreferencia(chave) {
+  try {
+    return window.localStorage.getItem(chave);
+  } catch (e) {
+    return null;
+  }
+}
+function gravarPreferencia(chave, valor) {
+  try {
+    window.localStorage.setItem(chave, valor);
+  } catch (e) {
+    /* sem armazenamento: a escolha vale só nesta visita */
+  }
+}
+
+function temaInicial() {
+  const salvo = lerPreferencia("obs_tema");
+  if (salvo === "claro" || salvo === "escuro") return salvo;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+}
+
+function idiomaInicial() {
+  const salvo = lerPreferencia("obs_idioma");
+  return ["pt", "en", "es"].includes(salvo) ? salvo : "pt";
+}
+
+const estado = {
+  aba: "Buscar por Nascente",
+  idioma: idiomaInicial(),
+  tema: temaInicial(),
+  situacaoApi: null,
+  telaAba: null,
+  campos: { nascente: "1", propriedade: "2", classe: "", transicao: "" },
+};
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -41,31 +79,36 @@ function esc(valor) {
   return String(valor).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-/* Número no formato brasileiro (2.314) ou "—" se não houver número. */
-/* Junta pedaços de texto mantendo cada um como um nó de texto separado,
-   como o React fazia na v.1.2.9. O navegador posiciona as letras de cada
-   pedaço por conta própria; manter a mesma divisão deixa a tela idêntica,
-   pixel a pixel. Na prática, é o mesmo que escrever os textos lado a lado. */
-function pedacos(...lista) {
-  return lista.filter((parte) => parte !== null && parte !== undefined && parte !== false).map(esc).join("<!-- -->");
+/* Texto no idioma atual; {chave} é trocado pelos valores dados. */
+function t(chave, valores) {
+  const tabela = TEXTOS[estado.idioma] || TEXTOS.pt;
+  let texto = tabela[chave] !== undefined ? tabela[chave] : TEXTOS.pt[chave] !== undefined ? TEXTOS.pt[chave] : chave;
+  if (valores && typeof texto === "string") texto = texto.replace(/\{(\w+)\}/g, (m, k) => (valores[k] !== undefined ? valores[k] : m));
+  return texto;
 }
 
-function numeroBR(valor) {
-  return typeof valor === "number" ? valor.toLocaleString("pt-BR") : "—";
-}
+const LOCALE = { pt: "pt-BR", en: "en-US", es: "es-ES" };
 
-/* Percentual com no máximo uma casa decimal, no formato brasileiro (53,2). */
-function pct(valor) {
+function num(valor, casas = 0) {
   const n = Number(valor);
-  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
+  return valor === null || valor === undefined || !Number.isFinite(n) ? "—" : n.toLocaleString(LOCALE[estado.idioma], { maximumFractionDigits: casas });
+}
+function pct(valor) {
+  return num(valor, 1);
 }
 
-function texto(idioma, chave) {
-  return TEXTOS[idioma][chave] || TEXTOS.pt[chave] || chave;
+function nomeClasse(codigo, padrao) {
+  const c = CLASSES.find((x) => x.codigo === String(codigo));
+  return c ? c[estado.idioma] || c.pt : padrao || String(codigo);
 }
 
-function nomeAba(idioma, titulo) {
-  return NOMES_ABAS[idioma][titulo] || titulo;
+function nomeAba(titulo) {
+  return (t("tabs") || {})[titulo] || titulo;
+}
+
+function situacaoCar(codigo) {
+  const s = SITUACAO_CAR[codigo];
+  return s ? s[estado.idioma] : codigo || "—";
 }
 
 /* Cria um elemento a partir de um trecho de HTML. */
@@ -75,40 +118,32 @@ function elemento(html) {
   return molde.content.firstElementChild;
 }
 
+/* Ícone ⓘ: mostra a explicação ao passar o mouse, ao focar com o teclado ou ao tocar. */
+function info(chave) {
+  const texto = (INFO[estado.idioma] || INFO.pt)[chave] || INFO.pt[chave] || "";
+  return `<span class="info" tabindex="0" role="button" aria-label="${esc(t("info"))}"><span class="info-i" aria-hidden="true">i</span><span class="info-texto" role="tooltip">${texto}</span></span>`;
+}
+
 /* ------------------------------------------------------------------ */
-/* Dados da planilha (nascentes x propriedades)                         */
+/* Dados                                                                */
 /* ------------------------------------------------------------------ */
 
-let promessaConsultas = null;
-let promessaSerie = null;
-
-/* Carrega a planilha (em JSON) uma vez só. */
-function carregarConsultas() {
-  if (!promessaConsultas) {
-    promessaConsultas = fetch(`${BASE}/${ARQUIVO_CONSULTAS}`)
+const promessas = {};
+function carregar(arquivo) {
+  if (!promessas[arquivo]) {
+    promessas[arquivo] = fetch(`${BASE}/${arquivo}`)
       .then((resposta) => (resposta.ok ? resposta.json() : null))
       .catch(() => null)
       .then((dados) => {
-        if (!dados) promessaConsultas = null; // tenta de novo na próxima aba
+        if (!dados) delete promessas[arquivo]; // tenta de novo na próxima vez
         return dados;
       });
   }
-  return promessaConsultas;
+  return promessas[arquivo];
 }
-
-/* Carrega as áreas de cada classe por ano (2016–2023) uma vez só. */
-function carregarSerie() {
-  if (!promessaSerie) {
-    promessaSerie = fetch(`${BASE}/${ARQUIVO_SERIE}`)
-      .then((resposta) => (resposta.ok ? resposta.json() : null))
-      .catch(() => null)
-      .then((dados) => {
-        if (!dados) promessaSerie = null;
-        return dados;
-      });
-  }
-  return promessaSerie;
-}
+const carregarConsultas = () => carregar(ARQUIVO_CONSULTAS);
+const carregarSerie = () => carregar(ARQUIVO_SERIE);
+const carregarCoordenadas = () => carregar(ARQUIVO_COORDENADAS);
 
 /* Todos os registros da planilha, numa lista só. */
 function todosRegistros(dados) {
@@ -126,28 +161,26 @@ function umPorNascente(registros) {
   });
 }
 
-/* Agrupa os registros por propriedade (id_car). */
+/* Agrupa os registros por propriedade (id_car). As nascentes fora de
+   qualquer imóvel do CAR (id_car 0) ficam no fim da lista. */
 function agruparPorPropriedade(dados) {
   const grupos = new Map();
   for (const registro of todosRegistros(dados)) {
-    const idCar = registro.id_car ?? "sem id";
-    const chave = String(idCar);
-    if (!grupos.has(chave)) grupos.set(chave, { key: chave, idCar, cods: new Set(), items: [] });
+    const chave = String(registro.id_car ?? 0);
+    if (!grupos.has(chave)) grupos.set(chave, { key: chave, idCar: registro.id_car ?? 0, cods: new Set(), items: [] });
     const grupo = grupos.get(chave);
     grupo.cods.add(registro.cod_imovel || "sem car");
     grupo.items.push(registro);
   }
-  // As nascentes fora de qualquer imóvel do CAR (id_car 0) ficam no fim da lista.
   return Array.from(grupos.values())
-    .map((grupo) => ({ ...grupo, cods: Array.from(grupo.cods), count: umPorNascente(grupo.items).length, semCar: Number(grupo.idCar) === 0 }))
+    .map((grupo) => ({ ...grupo, cods: Array.from(grupo.cods), semCar: Number(grupo.idCar) === 0 }))
     .sort((a, b) => Number(a.semCar) - Number(b.semCar) || Number(a.idCar) - Number(b.idCar));
 }
 
-/* Acha a propriedade pelo número (id_car) ou pelo código CAR (completo ou parte).
-   Um número procura só o número da propriedade: antes, "1" caía no primeiro
-   código CAR que tivesse o algarismo 1 (a Propriedade 2). */
+/* Acha a propriedade pelo número (id_car), pelo código CAR (completo ou parte)
+   ou por "sem car". Um número procura só o número da propriedade. */
 function acharPropriedade(busca, grupos) {
-  const termo = busca.trim().toLowerCase();
+  const termo = String(busca || "").trim().toLowerCase();
   if (!termo) return grupos[0];
   if (/^\d+$/.test(termo)) return grupos.find((g) => String(g.idCar) === String(Number(termo)));
   if (termo === "sem car") return grupos.find((g) => g.semCar);
@@ -162,18 +195,12 @@ function agruparPorClasse(dados) {
   const classes = new Map();
   for (const registro of umPorNascente(todosRegistros(dados))) {
     for (const classe of registro.classes_mapbiomas || []) {
-      const chave = `${classe.codigo} — ${classe.classe}`;
-      if (!classes.has(chave)) classes.set(chave, { key: chave, codigo: String(classe.codigo), classe: classe.classe, items: [] });
+      const chave = String(classe.codigo);
+      if (!classes.has(chave)) classes.set(chave, { key: chave, codigo: chave, items: [] });
       classes.get(chave).items.push({ ...registro, selectedClassPercent: Number(classe.percentual || 0) });
     }
   }
   return Array.from(classes.values()).sort((a, b) => b.items.length - a.items.length);
-}
-
-/* Percentual de uma classe MapBiomas no entorno da nascente. */
-function percentualDaClasse(registro, codigo) {
-  const classe = (registro.classes_mapbiomas || []).find((c) => String(c.codigo) === String(codigo));
-  return Number((classe && classe.percentual) || 0);
 }
 
 /* Área (m²) de um grupo de classes numa nascente, num ano. */
@@ -182,9 +209,8 @@ function areaDoGrupo(serie, idNascente, ano, codigos) {
   return codigos.reduce((total, codigo) => total + Number(doAno[codigo] || 0), 0);
 }
 
-/* Transições de 2018 para 2023 no raio de 50 m: para cada grupo de classes,
-   as nascentes em que o grupo ganhou ou perdeu pelo menos LIMIAR_TRANSICAO_M2.
-   Cada grupo vira duas listas: ganho (maior primeiro) e perda (maior primeiro). */
+/* Transições de 2018 para 2023 no círculo de 50 m: para cada grupo de classes,
+   as nascentes em que o grupo ganhou ou perdeu pelo menos LIMIAR_TRANSICAO_M2. */
 function agruparPorTransicao(dados, serie) {
   const registros = umPorNascente(todosRegistros(dados));
   const area = Number((dados && dados.area_buffer_m2) || 7854);
@@ -193,80 +219,39 @@ function agruparPorTransicao(dados, serie) {
     const variacoes = registros.map((registro) => {
       const a2018 = areaDoGrupo(serie, registro.id_planilha, 2018, tipo.codes);
       const a2023 = areaDoGrupo(serie, registro.id_planilha, 2023, tipo.codes);
-      return { ...registro, a2018, a2023, delta: a2023 - a2018, p2018: (a2018 / area) * 100, p2023: (a2023 / area) * 100 };
+      return { ...registro, delta: a2023 - a2018, p2018: (a2018 / area) * 100, p2023: (a2023 / area) * 100 };
     });
-    const ganho = variacoes.filter((r) => r.delta >= LIMIAR_TRANSICAO_M2).sort((a, b) => b.delta - a.delta);
-    const perda = variacoes.filter((r) => r.delta <= -LIMIAR_TRANSICAO_M2).sort((a, b) => a.delta - b.delta);
-    grupos.push({ key: `${tipo.key}-ganho`, label: `${tipo.label} — ganho`, tipo, sentido: "ganho", items: ganho });
-    grupos.push({ key: `${tipo.key}-perda`, label: `${tipo.label} — perda`, tipo, sentido: "perda", items: perda });
+    grupos.push({ key: `${tipo.key}-ganho`, tipo, sentido: "gain", items: variacoes.filter((r) => r.delta >= LIMIAR_TRANSICAO_M2).sort((a, b) => b.delta - a.delta) });
+    grupos.push({ key: `${tipo.key}-perda`, tipo, sentido: "loss", items: variacoes.filter((r) => r.delta <= -LIMIAR_TRANSICAO_M2).sort((a, b) => a.delta - b.delta) });
   }
   return grupos;
 }
+function nomeGrupoTransicao(g) {
+  return `${g.tipo[estado.idioma] || g.tipo.pt} — ${t(g.sentido)}`;
+}
 
 /* ------------------------------------------------------------------ */
-/* API (FastAPI)                                                        */
+/* API (FastAPI). No site publicado ela não existe; o app usa data/.    */
 /* ------------------------------------------------------------------ */
 
 async function pedirJson(url) {
   const resposta = await fetch(url);
-  if (!resposta.ok) {
-    const erro = new Error(`HTTP ${resposta.status} em ${url}`);
-    erro.status = resposta.status;
-    throw erro;
-  }
+  if (!resposta.ok) throw new Error(`HTTP ${resposta.status} em ${url}`);
   return resposta.json();
 }
 
-function semBarraFinal(url) {
-  return url.replace(/\/$/, "");
-}
-
-async function consultarApi(caminho, rotulo) {
-  const base = semBarraFinal(API_URL);
-  try {
-    const feature = await pedirJson(`${base}${caminho}`);
-    return { found: true, source: "backend-api", apiBaseUrl: base, feature, message: null, error: null };
-  } catch (erro) {
-    const status = erro && typeof erro === "object" ? erro.status : null;
-    const codigo = decodeURIComponent(caminho.split("/").filter(Boolean).at(-1) || "");
-    return {
-      found: false,
-      source: status === 404 ? "backend-api" : "static-geojson-fallback",
-      apiBaseUrl: base,
-      feature: null,
-      message:
-        status === 404
-          ? `${rotulo} ${codigo} não existe na base GeoJSON atual. Tente outro código; a base tem 2314 registros, mas alguns códigos originais têm lacunas.`
-          : `${rotulo} não pôde ser consultada porque a API não respondeu. O mapa e as contagens continuam disponíveis via fallback GeoJSON.`,
-      error: erro instanceof Error ? erro.message : String(erro),
-    };
-  }
-}
-
-function buscarNascenteNaApi(id) {
-  return consultarApi(`/nascentes/${encodeURIComponent(id)}`, "Nascente");
-}
-
-/* Pergunta à API se ela está no ar; se não, usa as contagens estáticas. */
 async function situacaoDaApi() {
-  const base = semBarraFinal(API_URL);
+  const base = API_URL.replace(/\/$/, "");
+  /* Num site publicado (https), o navegador bloqueia o endereço local da API:
+     não adianta tentar. */
+  if (window.location.protocol === "https:" && /127\.0\.0\.1|localhost/.test(base)) {
+    return { connected: false, apiBaseUrl: base, datasets: STATUS_ESTATICO };
+  }
   try {
-    const [health, datasets, gee] = await Promise.all([
-      pedirJson(`${base}/health`),
-      pedirJson(`${base}/datasets/status`),
-      pedirJson(`${base}/gee/status`),
-    ]);
-    return { connected: true, source: "backend-api", apiBaseUrl: base, health, datasets, gee, error: null };
+    const [health, datasets] = await Promise.all([pedirJson(`${base}/health`), pedirJson(`${base}/datasets/status`)]);
+    return { connected: true, apiBaseUrl: base, health, datasets };
   } catch (erro) {
-    return {
-      connected: false,
-      source: "static-geojson-fallback",
-      apiBaseUrl: base,
-      health: null,
-      datasets: STATUS_ESTATICO,
-      gee: { mode: "dry-run", configured: false, will_run_processing: false },
-      error: erro instanceof Error ? erro.message : String(erro),
-    };
+    return { connected: false, apiBaseUrl: base, datasets: STATUS_ESTATICO };
   }
 }
 
@@ -274,337 +259,374 @@ async function situacaoDaApi() {
 /* Pedaços de tela reaproveitados                                       */
 /* ------------------------------------------------------------------ */
 
-/* Endereço da imagem de uma nascente num ano: <pasta>/<ano>/<nnnn>.webp
-   (o número da nascente com 4 algarismos, 0001 a 1326). */
+/* Endereço da imagem de uma nascente num ano: <pasta>/<ano>/<nnnn>.webp */
 function imagemDaNascente(idNascente, ano) {
   return `${BASE}/${PASTA_IMAGENS}/${ano}/${String(Number(idNascente)).padStart(4, "0")}.webp`;
 }
 
-/* Faixa com as 8 imagens anuais (2016–2023) de uso e cobertura de uma nascente,
-   sobre o relevo em 3D. */
-function faixaDeAnos(idNascente, compacta = false) {
-  const figuras = ANOS_SERIE.map((ano) => {
-    return `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption><img src="${imagemDaNascente(idNascente, ano)}" alt="Uso e cobertura da nascente ${esc(idNascente)} em ${ano}, sobre o relevo" loading="lazy"></figure>`;
-  }).join("");
-  return `<div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>`;
+/* Sequência de 2016 a 2023 com a régua de altitudes no fim (à direita). */
+function serieDeAnos(idNascente, coordenadas, compacta = true) {
+  const figuras = ANOS_SERIE.map(
+    (ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption><img src="${imagemDaNascente(idNascente, ano)}" alt="${esc(`${t("springN", { id: idNascente })} — ${ano}`)}" loading="lazy"></figure>`,
+  ).join("");
+  const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
+  const regua = dado
+    ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg><div class="regua-dif"></div></div>`
+    : "";
+  return `<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
 }
 
-function linhaDaSerie(idNascente, rotulo) {
+function linhaDaSerie(idNascente, coordenadas, rotulo) {
   const titulo = rotulo ? `<div class="appendix-row-label">${esc(rotulo)}</div>` : "";
-  return `<section class="appendix-lulc-row">${titulo}${faixaDeAnos(idNascente, true)}</section>`;
+  return `<section class="appendix-lulc-row">${titulo}${serieDeAnos(idNascente, coordenadas, true)}</section>`;
+}
+
+/* Desenha (ou redesenha) as réguas dentro de um elemento, na escala das imagens ao lado.
+   Só redesenha uma régua quando a largura da imagem mudou (listas longas têm centenas). */
+function desenharReguas(raiz, forcar = false) {
+  const reguas = raiz.classList && raiz.classList.contains("regua") ? [raiz] : raiz.querySelectorAll(".regua");
+  for (const regua of reguas) {
+    const img = regua.parentElement.querySelector(".lulc-strip-cell img");
+    const largura = img && img.clientWidth ? img.clientWidth : 90;
+    if (!forcar && regua.dataset.largura === String(largura)) continue;
+    regua.dataset.largura = String(largura);
+    const k = FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801); // px por metro
+    const alto = Number(regua.dataset.alto), baixo = Number(regua.dataset.baixo), nasc = Number(regua.dataset.nascente);
+    const topo = 10, x = 12, W = 96;
+    const y = (z) => topo + (alto - z) * k;
+    const yBaixo = Math.max(y(baixo), topo + 2);
+    // rótulos: na ordem real (o mais alto sempre em cima), afastados para não se sobreporem
+    const rotulos = [
+      { y: y(alto), texto: `${alto} m`, titulo: t("rulerHigh") },
+      { y: y(nasc), texto: `${nasc} m`, titulo: t("rulerSpring") },
+      { y: yBaixo, texto: `${baixo} m`, titulo: t("rulerLow") },
+    ];
+    for (let i = 1; i < rotulos.length; i++) rotulos[i].ly = Math.max(rotulos[i].y, (rotulos[i - 1].ly ?? rotulos[i - 1].y) + 13);
+    rotulos[0].ly = rotulos[0].y;
+    const H = Math.ceil(Math.max(yBaixo, rotulos[2].ly) + 10);
+    const tri = (yc, cima) =>
+      cima
+        ? `<polygon points="${x - 6},${yc + 4} ${x + 6},${yc + 4} ${x},${yc - 7}" class="regua-alto"/>`
+        : `<polygon points="${x - 6},${yc - 4} ${x + 6},${yc - 4} ${x},${yc + 7}" class="regua-baixo"/>`;
+    const svg = regua.querySelector("svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+    svg.innerHTML =
+      `<line x1="${x}" y1="${y(alto)}" x2="${x}" y2="${yBaixo}" class="regua-linha"/>` +
+      rotulos.map((r) => `<line x1="${x + 7}" y1="${r.y}" x2="${x + 14}" y2="${r.ly}" class="regua-guia"/><text x="${x + 17}" y="${r.ly + 4}" class="regua-texto"><title>${esc(r.titulo)}</title>${esc(r.texto)}</text>`).join("") +
+      tri(y(alto), true) +
+      tri(yBaixo, false) +
+      `<circle cx="${x}" cy="${y(nasc)}" r="4.5" class="regua-nasc-borda"/><circle cx="${x}" cy="${y(nasc)}" r="3" class="regua-nasc"/>`;
+    regua.querySelector(".regua-dif").innerHTML = `${esc(t("rulerDiff"))}<br><strong>${num(alto - baixo)} m</strong>`;
+  }
+}
+
+/* Redesenha as réguas quando o tamanho da tela muda. */
+const observadorReguas = "ResizeObserver" in window ? new ResizeObserver((entradas) => entradas.forEach((e) => desenharReguas(e.target))) : null;
+function prepararReguas(raiz) {
+  const pronto = () => {
+    desenharReguas(raiz);
+    if (observadorReguas) observadorReguas.observe(raiz);
+  };
+  // espera as imagens terem tamanho; ao carregar a 1ª imagem de cada série, confere só a régua dela
+  requestAnimationFrame(() => requestAnimationFrame(pronto));
+  raiz.querySelectorAll(".serie").forEach((serie) => {
+    const regua = serie.querySelector(".regua");
+    const img = serie.querySelector(".lulc-strip-cell img");
+    if (regua && img) img.addEventListener("load", () => desenharReguas(regua), { once: true });
+  });
 }
 
 function legendaClasses() {
-  const itens = LEGENDA_CLASSES.map(([nome, cor]) => `<li><span class="swatch" style="background:${cor}"></span>${esc(nome)}</li>`).join("");
-  return `<div class="legend"><h5>Classes de Uso e Cobertura da Terra</h5><ul>${itens}</ul><p class="muted legenda-imagens">${esc(NOTA_IMAGENS)}</p></div>`;
+  const itens = CLASSES.map((c) => `<li><span class="swatch" style="background:${c.cor}"></span>${esc(c[estado.idioma] || c.pt)}</li>`).join("");
+  return `<div class="legend"><h5>${esc(t("legendTitle"))} ${info("legenda")}</h5><ul>${itens}</ul></div>`;
 }
 
-function textoClassePredominante(cp) {
-  return cp && cp.codigo ? `${esc(cp.codigo)} — ${esc(cp.classe)} (${pct(cp.percentual)}%)` : "—";
+function textoClasse(cp) {
+  return cp && cp.codigo ? `${esc(cp.codigo)} — ${esc(nomeClasse(cp.codigo, cp.classe))} (${pct(cp.percentual)}%)` : "—";
 }
 
-/* Zonas e subzonas distintas de um conjunto de registros. */
 function zonasDe(registros) {
-  const zonas = Array.from(new Set(registros.map((r) => `${r.tx_zona || "—"} / ${r.tx_subzona || "—"}`)));
-  return zonas.join("; ");
+  return Array.from(new Set(registros.map((r) => `${r.tx_zona || "—"} / ${r.tx_subzona || "—"}`))).join("; ");
+}
+
+function linkMapa(lat, lon) {
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
 }
 
 /* Painel principal da busca por nascente. */
-function painelNascente(idNascente, dados) {
-  if (!dados) return `<div class="placeholder">Carregando base da planilha para histórico de uso e cobertura...</div>`;
-  const registros = todosRegistros(dados).filter((r) => String(r.id_planilha) === String(idNascente));
-  if (!registros.length) {
-    return `<div class="alert">${pedacos("A nascente ", idNascente, " não foi encontrada na planilha 0001.xlsx usada para relacionar nascentes e propriedades da APA.")}</div>`;
-  }
+function painelNascente(idNascente, dados, coordenadas) {
+  if (!dados) return `<div class="placeholder">${esc(t("loading"))}</div>`;
+  const registros = todosRegistros(dados).filter((r) => String(r.id_planilha) === String(Number(idNascente)));
+  if (!registros.length) return `<div class="alert">${esc(t("springNotFound", { id: idNascente }))}</div>`;
   const primeiro = registros[0];
-  const propriedades = Array.from(new Set(registros.map((r) => r.cod_imovel || "sem car"))).join(", ");
+  const propriedades = Array.from(new Set(registros.map((r) => (Number(r.id_car) === 0 ? t("noCar") : r.cod_imovel)))).join(", ");
   const linhasClasses = (primeiro.classes_mapbiomas || [])
-    .map((c) => `<div>${pedacos(c.codigo, " — ", c.classe)}</div><div>${pedacos(pct(c.percentual), "% (", numeroBR(Math.round(c.area_m2)), " m²)")}</div>`)
+    .map((c) => `<div>${esc(c.codigo)} — ${esc(nomeClasse(c.codigo, c.classe))}</div><div>${pct(c.percentual)}% (${num(Math.round(c.area_m2))} m²)</div>`)
     .join("");
-  return `<div class="appendix-report-panel spring-history-card"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3>${linhaDaSerie(idNascente)}<div class="appendix-detail-box"><p><strong>Nascente:</strong>${pedacos(" ", idNascente)}</p><p><strong>Propriedade(s):</strong>${pedacos(" ", propriedades)}</p><p><strong>Zona/Subzona:</strong>${pedacos(" ", primeiro.tx_zona || "—", " / ", primeiro.tx_subzona || "—")}</p><p><strong>Classe predominante:</strong>${pedacos(" ")}<!-- -->${textoClassePredominante(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">Classe em 2023</div><div class="head">% do raio de 50 m</div>${linhasClasses}</div></div>`;
+  const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
+  const linhaCoord = dado
+    ? `<p><strong>${esc(t("coords"))}</strong> ${dado.lat.toFixed(6)}, ${dado.lon.toFixed(6)} · <a href="${linkMapa(dado.lat, dado.lon)}" target="_blank" rel="noopener">${esc(t("openOsm"))}</a> ${info("coordenadas")}</p><p><strong>${esc(t("altitudes"))}</strong> ${esc(t("altitudesText", { z: dado.nascente, a: dado.alto, b: dado.baixo }))}</p>`
+    : "";
+  return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
 }
 
 /* Painel principal da busca por propriedade. */
-function painelPropriedade(busca, dados) {
-  if (!dados) return `<div class="placeholder">Carregando dados de propriedades da planilha 0001.xlsx...</div>`;
+function painelPropriedade(busca, dados, coordenadas) {
+  if (!dados) return `<div class="placeholder">${esc(t("loading"))}</div>`;
   const grupos = agruparPorPropriedade(dados);
   const grupo = acharPropriedade(busca, grupos);
   if (!grupo) {
     const comCar = grupos.filter((g) => !g.semCar);
-    return `<div class="alert">${esc(`Nenhuma propriedade com nascente corresponde a "${busca.trim()}". A planilha liga nascentes a ${comCar.length} propriedades do CAR (números de ${comCar[0].idCar} a ${comCar[comCar.length - 1].idCar}, com intervalos). Digite o número da propriedade, o código CAR (completo ou parte) ou "sem car".`)}</div>`;
+    return `<div class="alert">${esc(t("propertyNotFound", { b: String(busca).trim(), n: comCar.length, min: comCar[0].idCar, max: comCar[comCar.length - 1].idCar }))}</div>`;
   }
-  const nascentes = umPorNascente(grupo.items);
-  const classes = Array.from(
-    new Map(grupo.items.map((r) => [(r.classe_predominante && r.classe_predominante.codigo) || "—", (r.classe_predominante && r.classe_predominante.classe) || "—"])).entries(),
-  );
-  const primeiro = grupo.items[0] || {};
-  if (grupo.semCar) {
-    const linhasSem = nascentes
-      .slice()
-      .sort((a, b) => Number(a.id_planilha) - Number(b.id_planilha))
-      .slice(0, 60)
-      .map((r) => linhaDaSerie(r.id_planilha, `Nascente ${r.id_planilha}`))
-      .join("");
-    return `<div class="appendix-report-panel property-table-panel"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3><div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">Nascentes fora de imóveis do CAR</div><div class="car-code-small">Sem propriedade associada</div></div><p><strong>Nascentes:</strong>${pedacos(" ", nascentes.length)}${nascentes.length > 60 ? " (mostrando as 60 primeiras)" : ""}</p></div><div class="appendix-row-stack">${linhasSem}</div></div>`;
-  }
+  const nascentes = umPorNascente(grupo.items).sort((a, b) => Number(a.id_planilha) - Number(b.id_planilha));
   const linhas = nascentes
-    .slice()
-    .sort((a, b) => Number(a.id_planilha) - Number(b.id_planilha))
     .slice(0, 60)
-    .map((r) => linhaDaSerie(r.id_planilha, `Nascente ${r.id_planilha}`))
+    .map((r) => linhaDaSerie(r.id_planilha, coordenadas, t("springN", { id: r.id_planilha })))
     .join("");
-  const textoClasses = classes.map(([codigo, classe]) => `${codigo} — ${classe}`).join("; ") || "—";
-  return `<div class="appendix-report-panel property-table-panel"><h3>Mudanças de Uso e Cobertura da Terra por Ano</h3><div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">${pedacos("Propriedade ", grupo.idCar)}</div><div class="car-code-small">${pedacos("CAR: ", grupo.cods.join(", "))}</div></div><p><strong>Registros na planilha:</strong>${pedacos(" ", grupo.items.length, " · ")}<strong>Nascentes associadas:</strong>${pedacos(" ", nascentes.length)}</p><p><strong>Zona/Subzona das nascentes:</strong>${pedacos(" ", zonasDe(grupo.items))}</p><p><strong>Área do imóvel (CAR):</strong>${pedacos(" ", numeroBR(primeiro.num_area), " ha · ")}<strong>Situação/condição:</strong>${pedacos(" ", primeiro.situacao || "—", " / ", primeiro.condicao_i || "—")}</p></div><div class="appendix-row-stack">${linhas}</div><p class="muted">${pedacos("Classes predominantes encontradas neste grupo: ", textoClasses, ".")}</p></div>`;
+  const titulo = `<h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>`;
+  if (grupo.semCar) {
+    return `<div class="appendix-report-panel property-table-panel">${titulo}<div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">${esc(t("noCarTitle"))}</div><div class="car-code-small">${esc(t("noCarSub"))}</div></div><p><strong>${esc(t("springsCount"))}</strong> ${nascentes.length}${nascentes.length > 60 ? ` ${esc(t("first60"))}` : ""}</p></div><div class="appendix-row-stack">${linhas}</div></div>`;
+  }
+  const primeiro = grupo.items[0] || {};
+  const classes = Array.from(new Set(grupo.items.map((r) => (r.classe_predominante ? `${r.classe_predominante.codigo} — ${nomeClasse(r.classe_predominante.codigo, r.classe_predominante.classe)}` : "—"))));
+  return `<div class="appendix-report-panel property-table-panel">${titulo}<div class="appendix-detail-box"><div class="property-id-card featured"><div class="property-number-large">${esc(t("property", { n: grupo.idCar }))} ${info("propriedade")}</div><div class="car-code-small">${esc(t("car", { c: grupo.cods.join(", ") }))}</div></div><p><strong>${esc(t("records"))}</strong> ${grupo.items.length} · <strong>${esc(t("linkedSprings"))}</strong> ${nascentes.length}</p><p><strong>${esc(t("zonesOfSprings"))}</strong> ${esc(zonasDe(grupo.items))} ${info("zona")}</p><p><strong>${esc(t("areaCar"))}</strong> ${num(primeiro.num_area)} ha · <strong>${esc(t("status"))}</strong> ${esc(situacaoCar(primeiro.situacao))} / ${esc(primeiro.condicao_i || "—")}</p></div><div class="appendix-row-stack">${linhas}</div><p class="muted">${esc(t("predominantInGroup", { l: classes.join("; ") }))}</p></div>`;
 }
 
-/* Telas usadas enquanto a planilha carrega (classe e transições). */
-function gradeCarregando(mensagem) {
-  return elemento(`<div class="grid"><aside class="side">${legendaClasses()}</aside><main class="main"><div class="placeholder">${mensagem}</div></main></div>`);
+function gradeCarregando() {
+  return elemento(`<div class="grid"><aside class="side">${legendaClasses()}</aside><main class="main"><div class="placeholder">${esc(t("loading"))}</div></main></div>`);
 }
 
 /* ------------------------------------------------------------------ */
-/* Abas. Cada função monta a aba do zero: ao voltar para uma aba, ela   */
-/* começa de novo, como na v.1.2.9.                                     */
+/* Abas. Cada função monta a aba; o que foi digitado fica em estado.campos */
 /* ------------------------------------------------------------------ */
 
 function abaBuscarNascente() {
-  let idNascente = "1";
-  let dados = null;
-  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label>ID da Nascente (1 - 1326):</label><input type="number" min="1" max="1326" value="1"><button class="search-primary-button">Buscar nascente</button><p><strong>Propriedade(s):</strong></p><div class="property-stack"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
+  let dados = null, coordenadas = null;
+  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label for="campo-nascente">${esc(t("springId"))}</label><input id="campo-nascente" type="number" min="1" max="1326" value="${esc(estado.campos.nascente)}"><button class="search-primary-button">${esc(t("searchSpring"))}</button><p><strong>${esc(t("properties"))}</strong></p><div class="property-stack"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
   const campo = raiz.querySelector("input");
-  const botao = raiz.querySelector("button");
   const pilha = raiz.querySelector(".property-stack");
   const principal = raiz.querySelector("main");
 
   function atualizar() {
-    const registros = todosRegistros(dados).filter((r) => String(r.id_planilha) === String(idNascente));
-    const porPropriedade = Array.from(new Map(registros.map((r) => [String(r.id_car ?? "sem id"), r])).values());
+    const id = estado.campos.nascente;
+    const registros = todosRegistros(dados).filter((r) => String(r.id_planilha) === String(Number(id)));
+    const porPropriedade = Array.from(new Map(registros.map((r) => [String(r.id_car ?? 0), r])).values());
     pilha.innerHTML = porPropriedade.length
-      ? porPropriedade.map((r) => `<div class="property-id-card"><div class="property-number-large">${pedacos("Propriedade ", r.id_car ?? "—")}</div><div class="car-code-small">${pedacos("CAR: ", r.cod_imovel || "sem car")}</div></div>`).join("")
+      ? porPropriedade
+          .map((r) =>
+            Number(r.id_car) === 0
+              ? `<div class="property-id-card"><div class="property-number-large">${esc(t("noCar"))}</div></div>`
+              : `<div class="property-id-card"><div class="property-number-large">${esc(t("property", { n: r.id_car }))}</div><div class="car-code-small">${esc(t("car", { c: r.cod_imovel }))}</div></div>`,
+          )
+          .join("")
       : `<span class="appendix-blue-value">—</span>`;
-    principal.innerHTML = painelNascente(idNascente, dados);
+    principal.innerHTML = painelNascente(id, dados, coordenadas);
+    prepararReguas(principal);
   }
 
   campo.addEventListener("input", () => {
-    idNascente = campo.value;
+    estado.campos.nascente = campo.value;
     atualizar();
   });
-  // Como na v.1.2.9, o atributo value acompanha o campo quando ele perde o foco.
-  campo.addEventListener("blur", () => campo.setAttribute("value", campo.value));
-  botao.addEventListener("click", async () => {
-    botao.disabled = true;
-    botao.textContent = "Buscando...";
-    await buscarNascenteNaApi(idNascente); // resultado ainda não é exibido (igual à v.1.2.9)
-    botao.disabled = false;
-    botao.textContent = "Buscar nascente";
-  });
-
   atualizar();
-  carregarConsultas().then((d) => {
+  Promise.all([carregarConsultas(), carregarCoordenadas()]).then(([d, c]) => {
     dados = d;
+    coordenadas = c;
     atualizar();
   });
   return raiz;
 }
 
 function abaBuscarPropriedade() {
-  let busca = "2"; // a menor propriedade com nascente (não há propriedade 1 com nascente)
-  let dados = null;
-  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label>Número da Propriedade ou código CAR:</label><input type="text" value="2"><button class="search-primary-button">Buscar propriedade</button><p><strong>Nascente(s) na Propriedade:</strong><br></p><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
+  let dados = null, coordenadas = null;
+  const raiz = elemento(`<div class="grid appendix-grid"><aside class="side appendix-side"><label for="campo-propriedade">${esc(t("propertyField"))} ${info("propriedadeBusca")}</label><input id="campo-propriedade" type="text" value="${esc(estado.campos.propriedade)}" placeholder="${esc(t("propertyPlaceholder"))}"><button class="search-primary-button">${esc(t("searchProperty"))}</button><p class="lista-nascentes"></p><hr>${legendaClasses()}</aside><main class="main appendix-main"></main></div>`);
   const campo = raiz.querySelector("input");
-  campo.placeholder = "ex.: 2, SP-3509502-C078 ou sem car";
-  const botao = raiz.querySelector("button");
-  const lista = raiz.querySelector("aside p"); // parágrafo "Nascente(s) na Propriedade"
+  const lista = raiz.querySelector(".lista-nascentes");
   const principal = raiz.querySelector("main");
 
   function atualizar() {
-    const grupo = acharPropriedade(busca, agruparPorPropriedade(dados));
-    const ids = grupo ? umPorNascente(grupo.items).map((r) => r.id_planilha).sort((a, b) => a - b).join(", ") : "—";
-    lista.innerHTML = `<strong>Nascente(s) na Propriedade:</strong><br>${esc(ids)}`;
-    principal.innerHTML = painelPropriedade(busca, dados);
+    const grupo = dados ? acharPropriedade(estado.campos.propriedade, agruparPorPropriedade(dados)) : null;
+    const ids = grupo ? umPorNascente(grupo.items).map((r) => Number(r.id_planilha)).sort((a, b) => a - b).join(", ") : "—";
+    lista.innerHTML = `<strong>${esc(t("springsInProperty"))}</strong><br>${esc(ids)}`;
+    principal.innerHTML = painelPropriedade(estado.campos.propriedade, dados, coordenadas);
+    prepararReguas(principal);
   }
 
   campo.addEventListener("input", () => {
-    busca = campo.value;
-    campo.setAttribute("value", busca); // como na v.1.2.9
+    estado.campos.propriedade = campo.value;
     atualizar();
   });
-  botao.addEventListener("click", () => {
-    botao.disabled = true;
-    botao.textContent = "Buscando...";
-    busca = busca.trim() || "1";
-    campo.value = busca;
-    campo.setAttribute("value", busca);
-    atualizar();
-    setTimeout(() => {
-      botao.disabled = false;
-      botao.textContent = "Buscar propriedade";
-    }, 0);
-  });
-
   atualizar();
-  carregarConsultas().then((d) => {
+  Promise.all([carregarConsultas(), carregarCoordenadas()]).then(([d, c]) => {
     dados = d;
+    coordenadas = c;
     atualizar();
   });
   return raiz;
 }
 
 function abaClassePredominante() {
-  const raiz = gradeCarregando("Carregando classes predominantes da planilha...");
-
-  carregarConsultas().then((dados) => {
+  const raiz = gradeCarregando();
+  Promise.all([carregarConsultas(), carregarCoordenadas()]).then(([dados, coordenadas]) => {
     if (!dados) return;
     const classes = agruparPorClasse(dados);
-    let escolhida = "";
-    const opcoes = classes.map((c) => `<option value="${esc(c.key)}">${esc(c.key)} (${c.items.length})</option>`).join("");
+    const rotulo = (c) => `${c.codigo} — ${nomeClasse(c.codigo)} (${c.items.length})`;
     raiz.className = "grid appendix-grid";
-    raiz.innerHTML = `<aside class="side appendix-side"><label>Consultar por classe:</label><select>${opcoes}</select><div class="class-ranking-list compact-ranking"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><h3>Nascentes com a classe selecionada</h3><strong class="titulo-lista"></strong></div><div class="appendix-record-list"></div></main>`;
+    raiz.innerHTML = `<aside class="side appendix-side"><label for="campo-classe">${esc(t("byClass"))} ${info("classe")}</label><select id="campo-classe">${classes.map((c) => `<option value="${esc(c.key)}">${esc(rotulo(c))}</option>`).join("")}</select><div class="class-ranking-list compact-ranking"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><h3>${esc(t("springsWithClass"))} ${info("imagens")}</h3><strong class="titulo-lista"></strong></div><div class="appendix-record-list"></div></main>`;
     const seletor = raiz.querySelector("select");
     const ranking = raiz.querySelector(".class-ranking-list");
     const tituloLista = raiz.querySelector(".titulo-lista");
     const listaRegistros = raiz.querySelector(".appendix-record-list");
 
     function atualizar() {
-      const atual = classes.find((c) => c.key === escolhida) || classes[0];
-      const chave = atual ? atual.key : "";
-      seletor.value = chave;
+      const atual = classes.find((c) => c.key === estado.campos.classe) || classes[0];
+      seletor.value = atual.key;
       ranking.innerHTML = classes
-        .slice(0, 8)
-        .map((c, i) => `<button class="${c.key === chave ? "rank-button active" : "rank-button"}" data-chave="${esc(c.key)}">${pedacos(i + 1, ". ", c.key, " (", c.items.length, ")")}</button>`)
+        .slice(0, 9)
+        .map((c, i) => `<button class="${c.key === atual.key ? "rank-button active" : "rank-button"}" data-chave="${esc(c.key)}">${esc(`${i + 1}. ${rotulo(c)}`)}</button>`)
         .join("");
-      const itens = ((atual && atual.items) || [])
-        .slice()
-        .sort((a, b) => Number(b.selectedClassPercent) - Number(a.selectedClassPercent) || Number(a.id_planilha) - Number(b.id_planilha));
-      tituloLista.innerHTML = pedacos(chave, " (", itens.length, ") — lista em ordem decrescente da porcentagem da classe escolhida");
+      const itens = atual.items.slice().sort((a, b) => b.selectedClassPercent - a.selectedClassPercent || Number(a.id_planilha) - Number(b.id_planilha));
+      tituloLista.textContent = t("classListTitle", { c: `${atual.codigo} — ${nomeClasse(atual.codigo)}`, n: itens.length });
       listaRegistros.innerHTML = itens
         .map((r, i) => {
           const cp = r.classe_predominante;
-          const predominante = cp && cp.codigo ? `${cp.codigo} — ${cp.classe}` : "Sem classe predominante";
-          const propriedade = Number(r.id_car) === 0 ? "fora de imóveis do CAR" : r.id_car ?? "—";
-          const ficha = `${i + 1}. Nascente: ${r.id_planilha}\nPropriedade: ${propriedade}\nCAR: ${r.cod_imovel || "sem car"}\nClasse consultada: ${chave} (${pct(r.selectedClassPercent)}% do raio de 50 m em 2023)\nClasse predominante: ${predominante} (${cp ? pct(cp.percentual) : "—"}%)`;
-          return `<article class="appendix-text-card lulc-record-card"><pre>${esc(ficha)}</pre>${linhaDaSerie(r.id_planilha)}</article>`;
+          const ficha = [
+            `${i + 1}. ${t("cardSpring", { id: r.id_planilha })}`,
+            t("cardProperty", { p: Number(r.id_car) === 0 ? t("noCar") : r.id_car }),
+            t("cardCar", { c: r.cod_imovel || "sem car" }),
+            t("cardClass", { c: `${atual.codigo} — ${nomeClasse(atual.codigo)}`, p: pct(r.selectedClassPercent) }),
+            t("cardPred", { c: cp ? `${cp.codigo} — ${nomeClasse(cp.codigo, cp.classe)}` : t("noPred"), p: cp ? pct(cp.percentual) : "—" }),
+          ].join("\n");
+          return `<article class="appendix-text-card lulc-record-card"><pre>${esc(ficha)}</pre>${linhaDaSerie(r.id_planilha, coordenadas)}</article>`;
         })
         .join("");
+      prepararReguas(listaRegistros);
     }
 
     seletor.addEventListener("change", () => {
-      escolhida = seletor.value;
+      estado.campos.classe = seletor.value;
       atualizar();
     });
     ranking.addEventListener("click", (evento) => {
       const botao = evento.target.closest("button[data-chave]");
       if (!botao) return;
-      escolhida = botao.dataset.chave;
+      estado.campos.classe = botao.dataset.chave;
       atualizar();
     });
-
     atualizar();
   });
   return raiz;
 }
 
 function abaTransicoes() {
-  const raiz = gradeCarregando("Carregando transições 2018–2023 e dados da planilha...");
-
+  const raiz = gradeCarregando();
   Promise.all([carregarConsultas(), carregarSerie()]).then(([dados, serie]) => {
     if (!dados || !serie) return;
     const grupos = agruparPorTransicao(dados, serie);
-    let escolhido = "";
-    const opcoes = grupos.map((g) => `<option value="${g.key}">${esc(`${g.label} (${g.items.length})`)}</option>`).join("");
     raiz.className = "grid appendix-grid";
-    raiz.innerHTML = `<aside class="side appendix-side"><label>Transições de 2018 para 2023:</label><select>${opcoes}</select><div class="class-ranking-list compact-ranking"></div><p class="muted">${esc(`Variação de cada grupo de classes no raio de 50 m da nascente, entre 2018 e 2023. Entram as nascentes com mudança de pelo menos ${LIMIAR_TRANSICAO_M2} m², o tamanho de um pixel do MapBiomas 10 m.`)}</p><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><strong class="titulo-lista"></strong></div><div class="appendix-transition-list"></div></main>`;
+    raiz.innerHTML = `<aside class="side appendix-side"><label for="campo-transicao">${esc(t("transitionsLabel"))} ${info("transicoes")}</label><select id="campo-transicao">${grupos.map((g) => `<option value="${g.key}">${esc(`${nomeGrupoTransicao(g)} (${g.items.length})`)}</option>`).join("")}</select><div class="class-ranking-list compact-ranking"></div><p class="muted">${esc(t("transitionsNote", { m: LIMIAR_TRANSICAO_M2 }))}</p><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><strong class="titulo-lista"></strong> ${info("imagens")}</div><div class="appendix-transition-list"></div></main>`;
     const seletor = raiz.querySelector("select");
     const ranking = raiz.querySelector(".class-ranking-list");
     const tituloLista = raiz.querySelector(".titulo-lista");
     const listaTransicoes = raiz.querySelector(".appendix-transition-list");
 
     function atualizar() {
-      const atual = grupos.find((g) => g.key === escolhido) || grupos[0];
-      const itens = (atual && atual.items) || [];
-      seletor.value = atual ? atual.key : "";
+      const atual = grupos.find((g) => g.key === estado.campos.transicao) || grupos[0];
+      seletor.value = atual.key;
       ranking.innerHTML = grupos
-        .map((g) => `<button class="${atual && atual.key === g.key ? "rank-button active" : "rank-button"}" data-chave="${g.key}">${esc(`${g.label} (${g.items.length})`)}</button>`)
+        .map((g) => `<button class="${atual.key === g.key ? "rank-button active" : "rank-button"}" data-chave="${g.key}">${esc(`${nomeGrupoTransicao(g)} (${g.items.length})`)}</button>`)
         .join("");
-      tituloLista.textContent = `${atual.label}: ${itens.length} nascentes, da maior mudança para a menor.`;
-      listaTransicoes.innerHTML = itens
+      tituloLista.textContent = t("transitionsTitle", { g: nomeGrupoTransicao(atual), n: atual.items.length });
+      listaTransicoes.innerHTML = atual.items
         .map((r, i) => {
           const sinal = r.delta > 0 ? "+" : "−";
-          const propriedade = Number(r.id_car) === 0 ? "fora de imóveis do CAR" : `${r.id_car} · ${r.cod_imovel}`;
-          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption><img src="${imagemDaNascente(r.id_planilha, 2018)}" alt="Nascente ${esc(r.id_planilha)} em 2018" loading="lazy"></figure><figure><figcaption>2023</figcaption><img src="${imagemDaNascente(r.id_planilha, 2023)}" alt="Nascente ${esc(r.id_planilha)} em 2023" loading="lazy"></figure></div><div><p><strong>${esc(`${i + 1}. Nascente:`)}</strong> ${esc(r.id_planilha)}</p><p><strong>Propriedade/CAR:</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo.label)}:</strong> ${esc(`${pct(r.p2018)}% em 2018 → ${pct(r.p2023)}% em 2023`)}</p><p><strong>Variação:</strong> ${esc(`${sinal}${pct(Math.abs(r.p2023 - r.p2018))} pontos percentuais (${sinal}${numeroBR(Math.round(Math.abs(r.delta)))} m²)`)}</p></div></article>`;
+          const propriedade = Number(r.id_car) === 0 ? t("noCar") : `${r.id_car} · ${r.cod_imovel}`;
+          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption><img src="${imagemDaNascente(r.id_planilha, 2018)}" alt="${esc(t("springN", { id: r.id_planilha }))} — 2018" loading="lazy"></figure><figure><figcaption>2023</figcaption><img src="${imagemDaNascente(r.id_planilha, 2023)}" alt="${esc(t("springN", { id: r.id_planilha }))} — 2023" loading="lazy"></figure></div><div><p><strong>${i + 1}. ${esc(t("trSpring"))}</strong> ${esc(r.id_planilha)}</p><p><strong>${esc(t("trProperty"))}</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo[estado.idioma] || atual.tipo.pt)}:</strong> ${esc(t("trValues", { p1: pct(r.p2018), p2: pct(r.p2023) }))}</p><p><strong>${esc(t("trChange"))}</strong> ${esc(t("trChangeText", { s: sinal, pp: pct(Math.abs(r.p2023 - r.p2018)), m: num(Math.round(Math.abs(r.delta))) }))}</p></div></article>`;
         })
         .join("");
     }
 
     seletor.addEventListener("change", () => {
-      escolhido = seletor.value;
+      estado.campos.transicao = seletor.value;
       atualizar();
     });
     ranking.addEventListener("click", (evento) => {
       const botao = evento.target.closest("button[data-chave]");
       if (!botao) return;
-      escolhido = botao.dataset.chave;
+      estado.campos.transicao = botao.dataset.chave;
       atualizar();
     });
-
     atualizar();
   });
   return raiz;
 }
 
+function enderecoDoMapa() {
+  return `${MAPA_URL}?lang=${estado.idioma}&tema=${estado.tema}`;
+}
+
 function abaMapa() {
-  const raiz = elemento(`<div class="grid" style="grid-template-columns:1fr"><main class="main"><div class="map-frame"><iframe class="real-map-iframe" title="Mapa real da APA de Campinas" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${MAPA_URL}"></iframe><div class="map-overlay-title"><b>Mapa real</b><br>APA de Campinas</div></div></main><aside class="side"><label>Mapa real:</label><button>Centralizar APA de Campinas</button><div class="alert"><strong>Camadas previstas:</strong> Nascentes, APA de Campinas, CAR/propriedades, uso e cobertura, indicadores GEE/MapBiomas.</div><p class="muted">Mapa real preservado dentro da caixa do aplicativo. A evolução para camadas reais será feita em passo posterior.</p></aside></div>`);
-  raiz.querySelector("button").addEventListener("click", () => window.location.reload());
+  const raiz = elemento(`<div class="grid" style="grid-template-columns:1fr"><main class="main"><div class="map-frame"><iframe class="real-map-iframe" title="${esc(t("mapReal"))} — ${esc(t("apa"))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${enderecoDoMapa()}"></iframe><div class="map-overlay-title"><b>${esc(t("mapReal"))}</b><br>${esc(t("apa"))}</div></div></main><aside class="side"><label>${esc(t("mapLabel"))} ${info("mapa")}</label><button class="botao-centralizar">${esc(t("centerApa"))}</button><div class="alert"><strong>${esc(t("mapLayers"))}</strong> ${esc(t("mapLayersText"))}</div><p class="muted">${esc(t("mapNote"))}</p></aside></div>`);
+  const iframe = raiz.querySelector("iframe");
+  raiz.querySelector(".botao-centralizar").addEventListener("click", () => {
+    iframe.src = enderecoDoMapa(); // recarrega só o mapa, não a página
+  });
   return raiz;
 }
 
 function abaIdentificacao() {
-  const raiz = elemento(`<div class="grid"><aside class="side"><label>ID da Propriedade (CAR):</label><input type="number"><label>ID da Nascente:</label><input type="number" value="1"><p>Nenhuma foto salva para esta nascente.</p></aside><main class="main"><h4>Caracterização Autodeclarada</h4><label>Nome da Nascente:</label><input><label>Responsável/Protetor(a):</label><input><label>Apoiador(a):</label><input><label>Enviar novas fotos:</label><input type="file" multiple><button class="botao-gps">Capturar Latitude e Longitude</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Latitude:</label><input class="campo-lat" readonly value=""></div><div><label>Longitude:</label><input class="campo-lon" readonly value=""></div></div><pre class="mensagem"></pre><label>Descrição:</label><textarea rows="3"></textarea><label>Oportunidades:</label><textarea rows="3"></textarea><label>Desafios:</label><textarea rows="3"></textarea><button class="botao-salvar">Salvar rascunho local</button></main></div>`);
+  const raiz = elemento(`<div class="grid"><aside class="side"><label>${esc(t("idPropertyCar"))}</label><input type="number"><label>${esc(t("idSpring"))}</label><input type="number" value="1"><p>${esc(t("noPhoto"))}</p></aside><main class="main"><h4>${esc(t("selfDeclared"))}</h4><label>${esc(t("springName"))}</label><input><label>${esc(t("guardian"))}</label><input><label>${esc(t("supporter"))}</label><input><label>${esc(t("sendPhotos"))}</label><input type="file" multiple><button class="botao-gps">${esc(t("gps"))}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>${esc(t("latitude"))}</label><input class="campo-lat" readonly value=""></div><div><label>${esc(t("longitude"))}</label><input class="campo-lon" readonly value=""></div></div><pre class="mensagem"></pre><label>${esc(t("description"))}</label><textarea rows="3"></textarea><label>${esc(t("opportunities"))}</label><textarea rows="3"></textarea><label>${esc(t("challenges"))}</label><textarea rows="3"></textarea><button class="botao-salvar">${esc(t("saveDraft"))}</button></main></div>`);
   const mensagem = raiz.querySelector(".mensagem");
-  const campoLat = raiz.querySelector(".campo-lat");
-  const campoLon = raiz.querySelector(".campo-lon");
   const avisar = (texto) => {
-    mensagem.textContent = texto || `Rascunho local v.${VERSAO}: aguardando preenchimento.`;
+    mensagem.textContent = texto || t("draftWaiting", { v: VERSAO });
   };
-
   raiz.querySelector(".botao-gps").addEventListener("click", () => {
-    if (!navigator.geolocation) return avisar("Geolocalização não suportada pelo navegador.");
-    avisar("Capturando...");
+    if (!navigator.geolocation) return avisar(t("gpsNo"));
+    avisar(t("gpsWait"));
     navigator.geolocation.getCurrentPosition(
       (posicao) => {
         const lat = posicao.coords.latitude.toFixed(6);
         const lon = posicao.coords.longitude.toFixed(6);
-        campoLat.value = lat;
-        campoLon.value = lon;
-        avisar(`Coordenadas capturadas: ${lat}, ${lon} | Precisão aproximada: ${Math.round(posicao.coords.accuracy)} m`);
+        raiz.querySelector(".campo-lat").value = lat;
+        raiz.querySelector(".campo-lon").value = lon;
+        avisar(t("gpsOk", { lat, lon, p: Math.round(posicao.coords.accuracy) }));
       },
-      (erro) => avisar("Erro ao capturar latitude e longitude: " + erro.message),
+      (erro) => avisar(t("gpsErr", { e: erro.message })),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   });
-  raiz.querySelector(".botao-salvar").addEventListener("click", () => avisar(`Rascunho local v.${VERSAO} salvo neste protótipo de interface.`));
-
+  raiz.querySelector(".botao-salvar").addEventListener("click", () => avisar(t("draftSaved", { v: VERSAO })));
   avisar("");
   return raiz;
 }
 
 function abaPlataforma() {
-  const metas = METAS_ETAPA.map((meta) => `<li>${esc(meta)}</li>`).join("");
-  const linhas = CAMADAS_PLATAFORMA.map(
-    (c) => `<div>${esc(c.name)}</div><div><strong>${esc(c.current)}</strong><br><span class="muted">${esc(c.status)}</span></div><div>${esc(c.next)}</div>`,
-  ).join("");
-  return elemento(`<div class="grid"><aside class="side"><label>Modelo escolhido:</label><div class="alert"><strong>Opção 3</strong><br>Aplicativo web moderno com interface responsiva, banco geográfico e API.</div><div class="clarity-box"><strong>Status:</strong> a interface Next.js / React / TypeScript agora consulta o backend FastAPI quando disponível. PostGIS e GEE real continuam isolados para etapas futuras.</div><h5>Guarda-corpos desta etapa</h5><ul>${metas}</ul></aside><main class="main"><h4>Arquitetura em implementação incremental</h4><div class="mini-table"><div class="head">Camada</div><div class="head">${pedacos("Estado na v.", VERSAO)}</div><div class="head">Próximo ponto</div>${linhas}</div><div class="cards"><div class="card"><span class="badge-ok">Conectado agora</span><h5>Frontend + FastAPI</h5><p class="muted">${pedacos("Versão v.", VERSAO, " preserva a base visual e consulta o backend com fallback seguro.")}</p></div><div class="card"><span class="badge-ok">Preservado</span><h5>Estética base</h5><p class="muted">Cores, fonte, abas, mapa dentro da caixa e terminologia central foram mantidos.</p></div><div class="card"><span class="badge-plan">Ainda isolado</span><h5>PostGIS / GEE real</h5><p class="muted">Entram depois, somente com validação técnica e sem risco de custo automático.</p></div></div></main></div>`);
+  const i = estado.idioma;
+  const metas = (METAS_ETAPA[i] || METAS_ETAPA.pt).map((meta) => `<li>${esc(meta)}</li>`).join("");
+  const linhas = (CAMADAS_PLATAFORMA[i] || CAMADAS_PLATAFORMA.pt)
+    .map(([nome, atual, situacao, proximo]) => `<div>${esc(nome)}</div><div><strong>${esc(atual)}</strong><br><span class="muted">${esc(situacao)}</span></div><div>${esc(proximo)}</div>`)
+    .join("");
+  return elemento(`<div class="grid"><aside class="side"><label>${esc(t("chosenModel"))}</label><div class="alert"><strong>${esc(t("option3"))}</strong><br>${esc(t("option3Text"))}</div><div class="clarity-box">${esc(t("platformStatus"))}</div><h5>${esc(t("guardrails"))}</h5><ul>${metas}</ul></aside><main class="main"><h4>${esc(t("platformTitle"))}</h4><div class="mini-table"><div class="head">${esc(t("layer"))}</div><div class="head">${esc(t("stateIn", { v: VERSAO }))}</div><div class="head">${esc(t("nextPoint"))}</div>${linhas}</div><div class="cards"><div class="card"><span class="badge-ok">${esc(t("connectedNow"))}</span><h5>${esc(t("frontendStatic"))}</h5><p class="muted">${esc(t("frontendStaticText", { v: VERSAO }))}</p></div><div class="card"><span class="badge-ok">${esc(t("preserved"))}</span><h5>${esc(t("baseLook"))}</h5><p class="muted">${esc(t("baseLookText"))}</p></div><div class="card"><span class="badge-plan">${esc(t("stillIsolated"))}</span><h5>${esc(t("postgisGee"))}</h5><p class="muted">${esc(t("postgisGeeText"))}</p></div></div></main></div>`);
 }
 
 function abaInteligenciaAmbiental() {
-  const cartoes = INDICADORES.map(
-    (ind) => `<div class="card"><span class="badge-plan">Indicador proposto</span><h5>${esc(ind.title)}</h5><div class="metric">${esc(ind.metric)}</div><p class="muted">${esc(ind.text)}</p></div>`,
-  ).join("");
-  return elemento(`<div class="grid"><aside class="side"><label>Complemento escolhido:</label><div class="alert"><strong>Opção 7</strong><br>Google Earth Engine / MapBiomas como camada de inteligência ambiental.</div><div class="clarity-box"><strong>Dry-run seguro.</strong> A interface monitora o status do GEE, mas não autentica nem executa processamento pago.</div></aside><main class="main"><h4>Google Earth Engine / MapBiomas — desenho da inteligência ambiental</h4><div class="cards">${cartoes}</div><ol><li>Entrada geográfica: nascentes, APA, CAR, buffers e unidades de análise.</li><li>Processamento remoto futuro: Earth Engine consulta MapBiomas somente após validação de credenciais/custos.</li><li>Consolidação: resultados por nascente/propriedade são gravados no PostGIS.</li><li>Exibição: mapa e abas mostram indicadores simples e alertas.</li><li>Validação: campo, fotos, relatos e revisão técnica.</li></ol></main></div>`);
+  const i = estado.idioma;
+  const cartoes = (INDICADORES[i] || INDICADORES.pt)
+    .map((ind) => `<div class="card"><span class="badge-plan">${esc(t("proposed"))}</span><h5>${esc(ind.title)}</h5><div class="metric">${esc(ind.metric)}</div><p class="muted">${esc(ind.text)}</p></div>`)
+    .join("");
+  const passos = t("intelSteps").map((p) => `<li>${esc(p)}</li>`).join("");
+  return elemento(`<div class="grid"><aside class="side"><label>${esc(t("complement"))}</label><div class="alert"><strong>${esc(t("option7"))}</strong><br>${esc(t("option7Text"))}</div><div class="clarity-box">${esc(t("dryRun"))}</div></aside><main class="main"><h4>${esc(t("intelTitle"))}</h4><div class="cards">${cartoes}</div><ol>${passos}</ol></main></div>`);
 }
 
 function abaSobre() {
-  return elemento(`<section><h4>Observatório das Nascentes — APA de Campinas</h4><p>${pedacos("Este aplicativo de código aberto foi desenvolvido no âmbito da tese de doutorado de Henrique Simões de Carvalho Costa. A versão v.", VERSAO, " inicia a implementação da interface proposta em Next.js / React / TypeScript sem alterar a regra de versionamento: mantém 1.2 e incrementa apenas o último número.")}</p><p>Dúvidas e sugestões: henriquesccosta@gmail.com</p></section>`);
+  const fontes = FONTES.map((f) => `<li><a href="${f.url}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join("");
+  const explicacoes = ["imagens", "regua", "coordenadas", "classes", "propriedade", "transicoes"]
+    .map((k) => `<li>${(INFO[estado.idioma] || INFO.pt)[k]}</li>`)
+    .join("");
+  return elemento(`<section class="sobre"><h4>${esc(t("aboutTitle"))}</h4><p>${esc(t("aboutText"))} (v.${VERSAO})</p><h5>${esc(t("aboutSources"))}</h5><ul>${fontes}</ul><ul class="sobre-explicacoes">${explicacoes}</ul><p>${esc(t("aboutContact"))}</p></section>`);
 }
 
 const MONTAR_ABA = {
@@ -620,43 +642,44 @@ const MONTAR_ABA = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Parte de cima da página (muda com o idioma)                          */
+/* Parte de cima da página                                              */
 /* ------------------------------------------------------------------ */
 
-function cabecalho(idioma) {
-  return `<header class="project-header"><img class="project-logo" src="${BASE}/logo-observatorio-nascentes.webp" alt="Logo do Observatório das Nascentes" width="80" height="80"><h2 class="titulo-principal">${pedacos(texto(idioma, "titleLead"), " ")}<span>${texto(idioma, "titleMiddle")}</span><br>${pedacos(texto(idioma, "titleEnd"), " ")}<span>${pedacos("v.", VERSAO, " - APA de Campinas")}</span></h2></header>`;
+function cabecalho() {
+  return `<header class="project-header"><img class="project-logo" src="${BASE}/logo-observatorio-nascentes.webp" alt="Logo" width="80" height="80"><h2 class="titulo-principal">${esc(t("titleLead"))} <span>${esc(t("titleMiddle"))}</span><br>${esc(t("titleEnd"))} <span>v.${VERSAO} - ${esc(t("apa"))}</span></h2></header>`;
 }
 
-function esbocoCelular(idioma) {
+function esbocoCelular() {
   const idiomas = ["pt", "en", "es"]
-    .map((i) => `<button class="${idioma === i ? "language-pill active" : "language-pill"}" data-idioma="${i}">${i.toUpperCase()}</button>`)
+    .map((i) => `<button class="${estado.idioma === i ? "language-pill active" : "language-pill"}" data-idioma="${i}" aria-pressed="${estado.idioma === i}">${i.toUpperCase()}</button>`)
     .join("");
+  const escuro = estado.tema === "escuro";
+  const tema = `<button class="light-mode-pill" data-tema-alternar aria-label="${esc(t("themeSwitch"))}" title="${esc(t("themeSwitch"))}">${escuro ? "☾" : "☀"} ${esc(escuro ? t("themeDark") : t("themeLight"))}</button>`;
   const atalhos = ["Buscar por Nascente", "Buscar por Propriedade", "Mapa"]
-    .map((aba) => `<button class="mobile-action-card" data-aba="${aba}"><strong>${nomeAba(idioma, aba)}</strong><span>${texto(idioma, aba === "Mapa" ? "openMap" : "quickSearch")}</span></button>`)
+    .map((aba) => `<button class="mobile-action-card" data-aba="${aba}"><strong>${esc(nomeAba(aba))}</strong><span>${esc(aba === "Mapa" ? t("openMap") : t("quickSearch"))}</span></button>`)
     .join("");
-  return `<section class="mobile-light-sketch" aria-label="Esboço claro para celular e tablet"><div><span class="badge-plan">${texto(idioma, "sketchBadge")}</span><h3>${texto(idioma, "sketchTitle")}</h3><p>${texto(idioma, "sketchText")}</p></div><div class="mobile-language-row" aria-label="${texto(idioma, "language")}">${idiomas}<span class="light-mode-pill">${pedacos("☀ ", texto(idioma, "lightMode"))}</span></div><div class="mobile-card-grid">${atalhos}<button class="mobile-action-card" data-aba="Identificação"><strong>${nomeAba(idioma, "Identificação")}</strong><span>${texto(idioma, "fieldMode")}</span></button><button class="mobile-action-card" data-aba="Plataforma"><strong>${nomeAba(idioma, "Plataforma")}</strong><span>${texto(idioma, "savedDraft")}</span></button></div></section>`;
+  return `<section class="mobile-light-sketch"><div><span class="badge-plan">${esc(t("sketchBadge"))}</span><h3>${esc(t("sketchTitle"))}</h3><p>${esc(t("sketchText"))}</p></div><div class="mobile-language-row" aria-label="${esc(t("language"))}">${idiomas}${tema}</div><div class="mobile-card-grid">${atalhos}<button class="mobile-action-card" data-aba="Identificação"><strong>${esc(nomeAba("Identificação"))}</strong><span>${esc(t("fieldMode"))}</span></button><button class="mobile-action-card" data-aba="Plataforma"><strong>${esc(nomeAba("Plataforma"))}</strong><span>${esc(t("savedDraft"))}</span></button></div></section>`;
 }
 
-function faixaEtapa(idioma) {
-  return `<div class="milestone-strip"><strong>${pedacos(texto(idioma, "milestone"), " v.", VERSAO, " —")}</strong>${pedacos(" ", texto(idioma, "milestoneText"))}</div>`;
+function faixaEtapa() {
+  return `<div class="milestone-strip"><strong>${esc(t("milestone"))} v.${VERSAO} —</strong> ${esc(t("milestoneText"))}</div>`;
 }
 
 function faixaApi(situacao) {
-  const conectada = !!(situacao && situacao.connected === true);
-  const conjuntos = situacao && situacao.datasets ? situacao.datasets.datasets : undefined;
-  const gee = situacao ? situacao.gee : undefined;
+  const conectada = !!(situacao && situacao.connected);
+  const conjuntos = situacao && situacao.datasets ? situacao.datasets.datasets : STATUS_ESTATICO.datasets;
   const nascentes = conjuntos && conjuntos.nascentes_campinas ? conjuntos.nascentes_campinas.feature_count : undefined;
   const car = conjuntos && conjuntos.car ? conjuntos.car.feature_count : undefined;
-  return `<div class="backend-strip" aria-live="polite"><span class="${conectada ? "badge-ok" : "badge-plan"}">${conectada ? "Backend conectado" : "Fallback GeoJSON ativo"}</span><strong> API:</strong>${pedacos(" ", conectada ? "FastAPI respondeu normalmente." : "Usando dados estáticos enquanto o backend não responde no navegador.")}<span class="backend-detail">${pedacos(" Nascentes: ", numeroBR(nascentes), " · CAR/propriedades: ", numeroBR(car), " · GEE: ", (gee && gee.mode) || "dry-run", " sem processamento pago.")}</span><span class="backend-detail">${pedacos(" Base da API: ", (situacao && situacao.apiBaseUrl) || API_URL)}</span></div>`;
+  return `<div class="backend-strip" aria-live="polite"><span class="${conectada ? "badge-ok" : "badge-plan"}">${esc(conectada ? t("backendOn") : t("backendOff"))}</span><strong> ${esc(t("apiLabel"))}</strong> ${esc(conectada ? t("apiOn") : t("apiOff"))} <span class="backend-detail">${esc(t("apiCounts", { n: num(nascentes), c: num(car) }))}</span></div>`;
 }
 
-function botoesTopo(idioma) {
-  return `<div class="top-actions"><button data-aba="Mapa">${texto(idioma, "openMap")}</button><button data-aba="Plataforma">${texto(idioma, "seePlatform")}</button><button data-aba="Inteligência Ambiental">${texto(idioma, "seeIntelligence")}</button><a class="btn" href="${LINK_BASE_ANTERIOR}">${texto(idioma, "previousBase")}</a></div>`;
+function botoesTopo() {
+  return `<div class="top-actions"><button data-aba="Mapa">${esc(t("openMap"))}</button><button data-aba="Plataforma">${esc(t("seePlatform"))}</button><button data-aba="Inteligência Ambiental">${esc(t("seeIntelligence"))}</button><a class="btn" href="${LINK_BASE_ANTERIOR}">${esc(t("previousBase"))}</a></div>`;
 }
 
-function barraDeAbas(idioma, abaAtual) {
-  const botoes = ABAS.map((a) => `<button class="tabbtn ${abaAtual === a.title ? "active" : ""}" data-aba="${a.title}">${nomeAba(idioma, a.title)}</button>`).join("");
-  return `<nav class="tabs" aria-label="${texto(idioma, "tabsLabel")}">${botoes}</nav>`;
+function barraDeAbas() {
+  const botoes = ABAS.map((aba) => `<button class="tabbtn ${estado.aba === aba ? "active" : ""}" data-aba="${aba}">${esc(nomeAba(aba))}</button>`).join("");
+  return `<nav class="tabs" aria-label="${esc(t("tabsLabel"))}">${botoes}</nav>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -664,33 +687,46 @@ function barraDeAbas(idioma, abaAtual) {
 /* ------------------------------------------------------------------ */
 
 const app = document.getElementById("app");
-const estado = { aba: "Buscar por Nascente", idioma: "pt", situacaoApi: null, telaAba: null };
 
-/* Monta a parte de cima e mantém a aba aberta (com o que já foi digitado nela). */
+function aplicarTemaEIdioma() {
+  document.documentElement.dataset.tema = estado.tema;
+  document.documentElement.lang = { pt: "pt-BR", en: "en", es: "es" }[estado.idioma];
+  document.title = `${t("titleLead")} ${t("titleEnd")} v.${VERSAO}`;
+}
+
+/* Monta a parte de cima e a aba aberta. */
 function desenhar() {
-  app.innerHTML =
-    cabecalho(estado.idioma) +
-    esbocoCelular(estado.idioma) +
-    faixaEtapa(estado.idioma) +
-    faixaApi(estado.situacaoApi) +
-    botoesTopo(estado.idioma) +
-    barraDeAbas(estado.idioma, estado.aba);
+  aplicarTemaEIdioma();
+  app.innerHTML = cabecalho() + esbocoCelular() + faixaEtapa() + faixaApi(estado.situacaoApi) + botoesTopo() + barraDeAbas();
   app.appendChild(estado.telaAba);
+}
+
+function montarAba() {
+  estado.telaAba = MONTAR_ABA[estado.aba]();
 }
 
 function abrirAba(titulo) {
   window.location.hash = encodeURIComponent(titulo);
   if (titulo === estado.aba) return;
   estado.aba = titulo;
-  estado.telaAba = MONTAR_ABA[titulo]();
+  montarAba();
   desenhar();
 }
 
-/* Cliques nos botões de idioma, nos atalhos e nas abas. */
+/* Cliques nos botões de idioma e tema, nos atalhos e nas abas. */
 app.addEventListener("click", (evento) => {
   const botaoIdioma = evento.target.closest("[data-idioma]");
-  if (botaoIdioma && app.contains(botaoIdioma)) {
+  if (botaoIdioma) {
     estado.idioma = botaoIdioma.dataset.idioma;
+    gravarPreferencia("obs_idioma", estado.idioma);
+    montarAba(); // a aba é refeita no novo idioma, com o que já foi digitado
+    desenhar();
+    return;
+  }
+  if (evento.target.closest("[data-tema-alternar]")) {
+    estado.tema = estado.tema === "escuro" ? "claro" : "escuro";
+    gravarPreferencia("obs_tema", estado.tema);
+    if (estado.aba === "Mapa") montarAba(); // o mapa recebe o tema pelo endereço
     desenhar();
     return;
   }
@@ -698,13 +734,69 @@ app.addEventListener("click", (evento) => {
   if (botaoAba && !estado.telaAba.contains(botaoAba)) abrirAba(botaoAba.dataset.aba);
 });
 
+/* ---- Ícones ⓘ: posição da explicação na tela, abrir e fechar ---- */
+function posicionarInfo(icone) {
+  const caixa = icone.querySelector(".info-texto");
+  if (!caixa) return;
+  caixa.classList.add("visivel");
+  const r = icone.getBoundingClientRect();
+  const largura = Math.min(380, window.innerWidth - 20);
+  caixa.style.width = `${largura}px`;
+  caixa.style.left = `${Math.min(Math.max(10, r.left + r.width / 2 - largura / 2), window.innerWidth - largura - 10)}px`;
+  caixa.style.top = "0px";
+  const altura = caixa.offsetHeight;
+  let topo = r.bottom + 8;
+  if (topo + altura > window.innerHeight - 10) topo = Math.max(10, r.top - altura - 8);
+  caixa.style.top = `${topo}px`;
+}
+function fecharInfo(icone) {
+  const caixa = icone.querySelector(".info-texto");
+  if (caixa) caixa.classList.remove("visivel");
+  icone.classList.remove("fixo");
+}
+document.addEventListener("mouseover", (e) => {
+  const icone = e.target.closest(".info");
+  if (icone) posicionarInfo(icone);
+});
+document.addEventListener("mouseout", (e) => {
+  const icone = e.target.closest(".info");
+  if (icone && !icone.contains(e.relatedTarget) && !icone.classList.contains("fixo")) fecharInfo(icone);
+});
+document.addEventListener("focusin", (e) => {
+  const icone = e.target.closest && e.target.closest(".info");
+  if (icone) posicionarInfo(icone);
+});
+document.addEventListener("focusout", (e) => {
+  const icone = e.target.closest && e.target.closest(".info");
+  if (icone && !icone.classList.contains("fixo")) fecharInfo(icone);
+});
+document.addEventListener("click", (e) => {
+  const icone = e.target.closest(".info");
+  document.querySelectorAll(".info.fixo").forEach((outro) => {
+    if (outro !== icone) fecharInfo(outro);
+  });
+  if (!icone) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (icone.classList.contains("fixo")) fecharInfo(icone);
+  else {
+    icone.classList.add("fixo");
+    posicionarInfo(icone);
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.querySelectorAll(".info .info-texto.visivel").forEach((c) => fecharInfo(c.parentElement));
+});
+window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").forEach(posicionarInfo), { passive: true });
+
 /* Abre a aba indicada no endereço (ex.: .../#Mapa). */
 const abaDoEndereco = decodeURIComponent(window.location.hash.replace("#", ""));
-if (abaDoEndereco && ABAS.some((a) => a.title === abaDoEndereco)) estado.aba = abaDoEndereco;
-estado.telaAba = MONTAR_ABA[estado.aba]();
+if (abaDoEndereco && ABAS.includes(abaDoEndereco)) estado.aba = abaDoEndereco;
+montarAba();
 desenhar();
 
 situacaoDaApi().then((situacao) => {
   estado.situacaoApi = situacao;
-  app.querySelector(".backend-strip").outerHTML = faixaApi(situacao);
+  const faixa = app.querySelector(".backend-strip");
+  if (faixa) faixa.outerHTML = faixaApi(situacao);
 });
