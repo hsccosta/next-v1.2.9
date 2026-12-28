@@ -1,9 +1,9 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.13)
+# Observatório das Nascentes — APA de Campinas (v.1.2.14)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.13 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo (de frente, com botões para girar), ficha de campo com biodiversidade, balão para sugerir correções, régua de altitudes e inclinação, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
-| v.1.2.13 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.13, aberta pela pasta do código. |
+| v.1.2.14 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo (visões 2D, 3D e Panorâmica) com as cicatrizes de fogo, ficha de campo com biodiversidade, balão para sugerir correções, régua de altitudes e inclinação, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
+| v.1.2.13 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.14, aberta pela pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
@@ -13,12 +13,13 @@
   - `v1.2.9.html`, `_next/`, `404.html`, `index.txt`: a v.1.2.9 original.
   - `data/`: GeoJSON e planilha de consultas.
     - `consultas_nascentes_propriedades_v1_2_10.json`: a planilha 0001 corrigida, usada desde a v.1.2.10.
+    - `fogo_2016_2025.json`: área queimada por nascente e ano (2016 a 2025), no círculo de 100 m (das planilhas `indice_nascentes` de `fire_2016-2025`) e na APP de 50 m (medida nas imagens).
     - `relevo3d/<nnnn>.json`: dados dos blocos 3D de cada nascente (alturas do MDE de 5 m em decímetros acima do ponto mais baixo, de -105 a +105 m, e os pontos mais alto, mais baixo e da nascente).
     - `nascentes_coord_altitudes.json`: latitude e longitude (SIRGAS 2000) de cada nascente e as altitudes da régua (ponto mais alto, mais baixo e a nascente, no círculo de 100 m, do Copernicus GLO-30).
     - `classes_50m_2016_2023.json`: área (m²) de cada classe MapBiomas no raio de 50 m de cada nascente, de 2016 a 2023.
     - `consultas_nascentes_propriedades.json`: a planilha antiga, usada só pela v.1.2.9 original.
   - `images/`
-    - `relevo3d/<nnnn>.webp`: a textura dos blocos 3D de cada nascente, com os 8 anos (4 colunas × 2 linhas, 2016–2019 em cima; 256 px por ano): classes do MapBiomas, curvas de 5 m, APP, seta do declive e contorno branco do que mudou.
+    - `relevo3d/<nnnn>.webp`: a textura dos blocos 3D de cada nascente, com os 8 anos (4 colunas × 2 linhas, 2016–2019 em cima; 256 px por ano): classes do MapBiomas, curvas de 5 m, APP, seta do declive, contorno branco do que mudou e, nos anos com fogo, a cicatriz em laranja-avermelhado translúcido.
     - `lulc_relevo_2016_2023/<ano>/<nnnn>.webp`: as imagens paradas, usadas só quando o aparelho não mostra 3D (classes do MapBiomas sobre o relevo em 3D sem exagero, com os símbolos descritos abaixo; 240 px de largura, fundo transparente). `nnnn` é o número da nascente, de 0001 a 1326.
     - `lulc_2016_2023/`, `lulc_tiras_2016_2023/`, `transicoes_2018_2023/`: as imagens antigas, usadas só pela v.1.2.9 original.
 - `reconstruida/`: o código.
@@ -34,6 +35,16 @@
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
+
+## O que mudou na v.1.2.14 (28/12/2026)
+
+- **Seletor de visão:** um só por aba, no topo das abas com nascentes (Buscar por Nascente, Buscar por Propriedade, Classe Predominante, Transições) e no painel do mapa. Acompanha a rolagem e vale para todas as abas. Ele substitui os botões "Girar com o mouse" e "Girar sozinho" que ficavam em cada nascente.
+  - **2D** (abertura): de cima, com o norte para cima, como um mapa.
+  - **3D**: começa 40° acima do horizonte; arrastar gira e inclina todos os blocos juntos; clique duplo volta ao início.
+  - **Panorâmica**: o 3D a 40°, girando sozinho no sentido horário.
+- **Cicatrizes de fogo:** as 79 imagens de `fire_2016-2025` com fogo (66 de 2016 a 2023) foram assentadas no relevo como camada laranja-avermelhada translúcida (55%) sobre o bloco do ano. Nos anos sem fogo, nada aparece. Sob o ano, um selo mostra a área queimada no círculo de 100 m (ao passar o mouse, também a da APP de 50 m). O painel da nascente lista todos os anos com fogo, inclusive 2024 e 2025, que ainda não têm imagens de uso e cobertura. Em 2022 e 2023, nenhuma nascente teve fogo.
+- **Seta do declive:** branca e bem mais grossa (haste de 4,4 m e ponta de 20 m de largura), com borda fina.
+- As 1.326 texturas foram refeitas (`ferramentas/prep_todas.py` lê também as imagens do fogo; pasta em `FOGO_DIR`).
 
 ## O que mudou na v.1.2.13 (28/12/2026)
 

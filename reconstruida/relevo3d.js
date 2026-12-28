@@ -6,13 +6,13 @@
  * do que mudou desde o ano anterior). ▲ branco = ponto mais alto, ▼ preto = mais baixo, bolinha azul = nascente;
  * os três são símbolos chapados, sempre de frente para quem olha e por cima do terreno.
  *
- * Na abertura, os blocos ficam parados e de frente (vistos de cima, com o norte para cima). Dois modos, ligados e
- * desligados pelos botões acima de cada sequência e valendo para todas as abas (v.1.2.13):
- *   - arraste ("Girar com o mouse"): arrastar qualquer bloco gira (para os lados) e inclina (para cima e para
- *     baixo) todos juntos; no toque, só gira. Clique duplo volta à vista de frente;
- *   - giro ("Girar sozinho"): todos giram juntos no sentido horário, no ângulo em que estão, uma volta a cada
- *     28,8 s (30% mais rápido que o protótipo). Durante um arraste, o giro espera.
- * Sem giro e sem arraste, cada bloco é desenhado uma vez só (a página fica leve).
+ * Três visões, escolhidas no topo das abas e valendo para todas (v.1.2.14):
+ *   - "2d" (abertura): parados e de frente, vistos de cima, com o norte para cima, como um mapa;
+ *   - "3d": arrastar qualquer bloco gira (para os lados) e inclina (para cima e para baixo) todos juntos; no toque,
+ *     só gira. Começa 40° acima do horizonte; clique duplo volta a esse início;
+ *   - "panoramica": o 3D 40° acima do horizonte, girando sozinho no sentido horário, uma volta a cada 28,8 s
+ *     (30% mais rápido que o protótipo).
+ * Fora da Panorâmica, cada bloco só é desenhado quando algo muda (a página fica leve).
  * Dados: <base>/data/relevo3d/NNNN.json e <base>/images/relevo3d/NNNN.webp (feitos por prep_todas.py).
  * Se o aparelho não tiver WebGL, cada canvas volta a ser a imagem parada (atributo data-img).
  */
@@ -21,7 +21,8 @@ import * as THREE from "./vendor/three.module.min.js";
 const BASE = window.OBS_BASE || "..";
 const R = 100, NR = 36, NS = 96, BASE_BLOCO = 14;
 const GRAU = Math.PI / 180;
-const DE_FRENTE = 89.9 * GRAU;                // abertura: de frente, vista de cima (90° exatos confundem o "para cima" da câmera)
+const DE_FRENTE = 89.9 * GRAU;                // 2D: de frente, vista de cima (90° exatos confundem o "para cima" da câmera)
+const MELHOR_ANGULO = 40 * GRAU;              // 3D e Panorâmica: 40° acima do horizonte
 const ELEVACAO_MIN = 15 * GRAU, ELEVACAO_MAX = DE_FRENTE;
 const GIRO_POR_PX = 0.6 * GRAU, INCLINACAO_POR_PX = 0.35 * GRAU; // sensibilidade do arraste
 const MEIA_LARGURA = 101;                    // metros da metade da largura do quadro (o círculo tem 100 m de raio)
@@ -37,7 +38,8 @@ function enquadramento(rel, el) {
   return { hh, hw: (hh * MEIA_LARGURA) / ALTURA_DE_FRENTE };
 }
 const vista = { azimute: 0, elevacao: DE_FRENTE }; // a mesma para todos os blocos da página
-const modo = Object.assign({ arraste: false, giro: false }, window.OBS_3D_MODO || {}); // os dois botões
+const VISOES = ["2d", "3d", "panoramica"];
+let visao = VISOES.includes(window.OBS_3D_VISAO) ? window.OBS_3D_VISAO : "2d"; // o seletor de visão
 
 /* ---------- Se não houver WebGL, volta para as imagens paradas ---------- */
 function voltarParaImagens() {
@@ -309,28 +311,32 @@ if (renderer) {
 
   /* ---------- Arraste: gira e inclina todos os blocos juntos ---------- */
   let arrasto = null;
-  /* Liga e desliga os modos. Dentro do mapa (iframe), quem manda é a página do app, para os botões valerem nos dois. */
-  function aplicarModo(novo) {
-    Object.assign(modo, novo);
-    document.documentElement.classList.toggle("modo-arraste-3d", modo.arraste);
-    if (!modo.arraste && arrasto) { arrasto = null; document.documentElement.classList.remove("arrastando-3d"); }
+  /* Troca a visão. Dentro do mapa (iframe), quem manda é a página do app, para o seletor valer nos dois. */
+  function aplicarVisao(nova, angulo) {
+    const anterior = visao;
+    visao = VISOES.includes(nova) ? nova : "2d";
+    if (angulo) { vista.azimute = angulo.azimute; vista.elevacao = angulo.elevacao; } // mesmo ângulo do app
+    else if (visao === "2d") { vista.azimute = 0; vista.elevacao = DE_FRENTE; }
+    else if (visao === "panoramica" || anterior === "2d") vista.elevacao = MELHOR_ANGULO;
+    document.documentElement.classList.toggle("modo-arraste-3d", visao === "3d");
+    if (visao !== "3d" && arrasto) { arrasto = null; document.documentElement.classList.remove("arrastando-3d"); }
     pendente = true;
-    document.dispatchEvent(new CustomEvent("obs-3d-modo", { detail: { ...modo } }));
+    document.dispatchEvent(new CustomEvent("obs-3d-visao", { detail: { visao } }));
   }
   let pai = null;
   try { pai = window.parent !== window && window.parent.Relevo3D ? window.parent : null; } catch (erro) { pai = null; }
-  function definir(novo) {
-    if (pai) pai.Relevo3D.definir(novo);
-    else aplicarModo(novo);
+  function definirVisao(nova) {
+    if (pai) pai.Relevo3D.definirVisao(nova);
+    else aplicarVisao(nova);
   }
   if (pai) {
-    aplicarModo(pai.Relevo3D.modo);
-    pai.document.addEventListener("obs-3d-modo", (e) => aplicarModo(e.detail));
-  } else aplicarModo({});
+    aplicarVisao(pai.Relevo3D.visao, pai.Relevo3D.angulo);
+    pai.document.addEventListener("obs-3d-visao", (e) => aplicarVisao(e.detail.visao));
+  } else aplicarVisao(visao);
 
   document.addEventListener("pointerdown", (e) => {
     const c = e.target.closest ? e.target.closest("canvas.c3d") : null;
-    if (!c || e.button > 0 || !modo.arraste) return;
+    if (!c || e.button > 0 || visao !== "3d") return;
     arrasto = { id: e.pointerId, x: e.clientX, y: e.clientY, toque: e.pointerType === "touch" };
     try { c.setPointerCapture(e.pointerId); } catch (erro) { /* sem captura, segue pelo documento */ }
     document.documentElement.classList.add("arrastando-3d");
@@ -353,9 +359,9 @@ if (renderer) {
   document.addEventListener("pointerup", soltar);
   document.addEventListener("pointercancel", soltar);
   document.addEventListener("dblclick", (e) => {
-    if (!modo.arraste || !(e.target.closest && e.target.closest("canvas.c3d"))) return;
-    vista.azimute = 0; // volta de frente: vista de cima, norte para cima
-    vista.elevacao = DE_FRENTE;
+    if (visao !== "3d" || !(e.target.closest && e.target.closest("canvas.c3d"))) return;
+    vista.azimute = 0; // volta ao início do 3D: do sul, 40° acima do horizonte
+    vista.elevacao = MELHOR_ANGULO;
     pendente = true;
   });
 
@@ -364,7 +370,7 @@ if (renderer) {
   function desenhar(agora) {
     requestAnimationFrame(desenhar);
     const passo = Math.min(Math.max(agora - ultimo, 0), 100) / 1000;
-    const parado = !modo.giro || arrasto !== null;   // parado: só desenha quando algo mudou
+    const parado = visao !== "panoramica";          // parado: só desenha quando algo mudou
     if (document.hidden || !visiveis.size) { ultimo = agora; return; }
     if (parado ? !pendente : agora - ultimo < 33) return;
     ultimo = agora;
@@ -418,8 +424,9 @@ if (renderer) {
     meiaLargura: MEIA_LARGURA,
     alturaDeFrente: ALTURA_DE_FRENTE,
     segundosPorVolta: (2 * Math.PI) / VELOCIDADE,
-    get modo() { return { ...modo }; },
-    definir,
+    get visao() { return visao; },
+    get angulo() { return { azimute: vista.azimute, elevacao: vista.elevacao }; },
+    definirVisao,
     get elevacaoGraus() { return vista.elevacao / GRAU; },
     get azimuteGraus() { return vista.azimute / GRAU; },
     get desenhando() { return visiveis.size; },

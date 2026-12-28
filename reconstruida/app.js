@@ -22,6 +22,7 @@ const LINK_BASE_ANTERIOR = window.OBS_ANTERIOR || "../v1.2.9.html";
 const ARQUIVO_CONSULTAS = "data/consultas_nascentes_propriedades_v1_2_10.json"; // planilha 0001 corrigida
 const ARQUIVO_SERIE = "data/classes_50m_2016_2023.json"; // área de cada classe por ano, círculo de 50 m
 const ARQUIVO_COORDENADAS = "data/nascentes_coord_altitudes.json"; // lat/long e altitudes
+const ARQUIVO_FOGO = "data/fogo_2016_2025.json"; // área queimada por nascente e ano (v.1.2.14)
 const PASTA_IMAGENS = "images/lulc_relevo_2016_2023"; // <ano>/<nnnn>.webp, 240 px, sem exagero
 /* Mudança mínima para contar como transição: 100 m², um pixel do MapBiomas 10 m. */
 const LIMIAR_TRANSICAO_M2 = 100;
@@ -159,7 +160,12 @@ function carregar(arquivo) {
 }
 const carregarConsultas = () => carregar(ARQUIVO_CONSULTAS);
 const carregarSerie = () => carregar(ARQUIVO_SERIE);
-const carregarCoordenadas = () => carregar(ARQUIVO_COORDENADAS);
+// as coordenadas chegam junto com o fogo (coordenadas.fogo[id][ano]), porque as séries usam os dois
+const carregarCoordenadas = () =>
+  Promise.all([carregar(ARQUIVO_COORDENADAS), carregar(ARQUIVO_FOGO)]).then(([c, fogo]) => {
+    if (c) c.fogo = (fogo && fogo.nascentes) || {};
+    return c;
+  });
 
 /* Todos os registros da planilha, numa lista só. */
 function todosRegistros(dados) {
@@ -283,16 +289,27 @@ function imagemDaNascente(idNascente, ano) {
 /* Todos os quadros 3D têm a mesma proporção (101 x 112, a da vista de frente); quem define é o CSS. */
 const proporcao3d = () => "";
 
-/* ---- Botões do 3D, acima de cada sequência (valem para todas as abas) ---- */
-const modo3d = () => (window.Relevo3D ? window.Relevo3D.modo : Object.assign({ arraste: false, giro: false }, window.OBS_3D_MODO || {}));
-function controles3d() {
+/* ---- Seletor de visão (2D, 3D, Panorâmica), no topo das abas com nascentes; vale para todas ---- */
+const ABAS_COM_NASCENTES = ["Buscar por Nascente", "Buscar por Propriedade", "Classe Predominante", "Transições 2018-2023"];
+const visaoAtual = () => (window.Relevo3D ? window.Relevo3D.visao : window.OBS_3D_VISAO || "2d");
+function controleVisao() {
   if (!usar3d()) return "";
-  const m = modo3d();
-  const botao = (chave, rotulo) => `<button type="button" class="botao-3d" data-modo3d="${chave}" aria-pressed="${!!m[chave]}">${esc(rotulo)}</button>`;
-  return `<div class="controles-3d" role="group" aria-label="${esc(t("view3d"))}">${botao("arraste", t("turnMouse"))}${botao("giro", t("turnAuto"))}${info("modos3d")}<span class="dica-arraste">${esc(t("dragHint"))}</span></div>`;
+  const v = visaoAtual();
+  const botao = (chave, rotulo) => `<button type="button" class="botao-visao" data-visao="${chave}" aria-pressed="${v === chave}">${esc(rotulo)}</button>`;
+  return `<div class="controle-visao" role="group" aria-label="${esc(t("visao"))}"><span class="rotulo-visao">${esc(t("visao"))}</span>${botao("2d", t("v2d"))}${botao("3d", t("v3d"))}${botao("panoramica", t("vPan"))}${info("visao")}<span class="dica-arraste">${esc(t("dragHint"))}</span></div>`;
 }
-function marcarBotoes3d(m) {
-  document.querySelectorAll("[data-modo3d]").forEach((b) => b.setAttribute("aria-pressed", String(!!m[b.dataset.modo3d])));
+function marcarVisao(v) {
+  document.querySelectorAll("[data-visao]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.visao === v)));
+}
+
+/* ---- Fogo: selo com a área queimada sob o ano (só nos anos com fogo) ---- */
+const areaTexto = (m2) => (m2 >= 1000 ? `${num(m2 / 10000, 2)} ha` : `${num(m2, 0)} m²`);
+const ICONE_FOGO = `<svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 0c1 3 4.2 4.3 4.2 7.6A4.2 4.2 0 0 1 .8 7.6C.8 5.6 2.3 4.4 2.9 3c.5 1.4 1.4 2 2 2.5C5.5 4 5.6 2 5 0z" fill="currentColor"/></svg>`;
+function seloFogo(coordenadas, idNascente, ano) {
+  const e = coordenadas && coordenadas.fogo && coordenadas.fogo[String(Number(idNascente))] ? coordenadas.fogo[String(Number(idNascente))][String(ano)] : null;
+  if (!e) return "";
+  const titulo = t("fireBadgeTitle", { ano, a: areaTexto(e.circulo_100m_m2), b: areaTexto(e.app_50m_m2) });
+  return `<span class="selo-fogo" title="${esc(titulo)}" aria-label="${esc(titulo)}">${ICONE_FOGO}${esc(areaTexto(e.circulo_100m_m2))}</span>`;
 }
 
 /* Ângulo da inclinação do terreno na nascente, desenhado de verdade (sem exagero). */
@@ -314,12 +331,12 @@ function quadroDoAno(idNascente, ano, dado) {
 /* Sequência de 2016 a 2023 com a régua de altitudes no fim (à direita). */
 function serieDeAnos(idNascente, coordenadas, compacta = true) {
   const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
-  const figuras = ANOS_SERIE.map((ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption>${quadroDoAno(idNascente, ano, dado)}</figure>`).join("");
+  const figuras = ANOS_SERIE.map((ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}${seloFogo(coordenadas, idNascente, ano)}</figcaption>${quadroDoAno(idNascente, ano, dado)}</figure>`).join("");
   const inclinacao = dado && dado.inclinacao != null ? `<div class="regua-inclinacao">${anguloSvg(dado.inclinacao)}${info("inclinacao")}</div>` : "";
   const regua = dado
     ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg>${inclinacao}</div>`
     : "";
-  return `${controles3d()}<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
+  return `<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
 }
 
 function linhaDaSerie(idNascente, coordenadas, rotulo) {
@@ -428,8 +445,14 @@ function painelNascente(idNascente, dados, coordenadas) {
     dado && dado.inclinacao != null
       ? `<p><strong>${esc(t("slope"))}</strong> ${esc(t("slopeText", { g: num(dado.inclinacao, 1), p: num(dado.inclinacao_pct, 0), d: (t("dirNames") || {})[dado.desce_para] || dado.desce_para }))} ${info("inclinacao")}</p>`
       : "";
+  const fogoN = coordenadas && coordenadas.fogo ? coordenadas.fogo[String(Number(idNascente))] : null;
+  const linhaFogo = `<p><strong>${esc(t("fireLine"))}</strong> ${
+    fogoN
+      ? Object.keys(fogoN).sort().map((ano) => esc(t("fireYear", { ano, a: areaTexto(fogoN[ano].circulo_100m_m2), b: areaTexto(fogoN[ano].app_50m_m2) }))).join("; ")
+      : esc(t("fireNone"))
+  } ${info("fogo")}</p>`;
   const linhaCorrigir = `<p><button type="button" class="link-corrigir" data-corrigir="existencia" data-nascente="${esc(Number(idNascente))}">⚑ ${esc(f("corr").perguntaNascente)}</button></p>`;
-  return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}${linhaIncl}${linhaCorrigir}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
+  return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}${linhaIncl}${linhaFogo}${linhaCorrigir}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
 }
 
 /* Painel principal da busca por propriedade. */
@@ -618,7 +641,7 @@ function abaTransicoes() {
         .map((r, i) => {
           const sinal = r.delta > 0 ? "+" : "−";
           const propriedade = Number(r.id_car) === 0 ? t("noCar") : `${r.id_car} · ${r.cod_imovel}`;
-          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018</figcaption>${quadroDoAno(r.id_planilha, 2018, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure><figure><figcaption>2023</figcaption>${quadroDoAno(r.id_planilha, 2023, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure></div><div><p><strong>${i + 1}. ${esc(t("trSpring"))}</strong> ${esc(r.id_planilha)}</p><p><strong>${esc(t("trProperty"))}</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo[estado.idioma] || atual.tipo.pt)}:</strong> ${esc(t("trValues", { p1: pct(r.p2018), p2: pct(r.p2023) }))}</p><p><strong>${esc(t("trChange"))}</strong> ${esc(t("trChangeText", { s: sinal, pp: pct(Math.abs(r.p2023 - r.p2018)), m: num(Math.round(Math.abs(r.delta))) }))}</p></div></article>`;
+          return `<article class="appendix-transition-item transicao-item"><div class="transicao-par"><figure><figcaption>2018${seloFogo(coordenadas, r.id_planilha, 2018)}</figcaption>${quadroDoAno(r.id_planilha, 2018, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure><figure><figcaption>2023${seloFogo(coordenadas, r.id_planilha, 2023)}</figcaption>${quadroDoAno(r.id_planilha, 2023, coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(r.id_planilha))] : null)}</figure></div><div><p><strong>${i + 1}. ${esc(t("trSpring"))}</strong> ${esc(r.id_planilha)}</p><p><strong>${esc(t("trProperty"))}</strong> ${esc(propriedade)}</p><p><strong>${esc(atual.tipo[estado.idioma] || atual.tipo.pt)}:</strong> ${esc(t("trValues", { p1: pct(r.p2018), p2: pct(r.p2023) }))}</p><p><strong>${esc(t("trChange"))}</strong> ${esc(t("trChangeText", { s: sinal, pp: pct(Math.abs(r.p2023 - r.p2018)), m: num(Math.round(Math.abs(r.delta))) }))}</p></div></article>`;
         })
         .join("");
     }
@@ -1086,7 +1109,17 @@ function desenhar() {
 }
 
 function montarAba() {
-  estado.telaAba = MONTAR_ABA[estado.aba]();
+  const tela = MONTAR_ABA[estado.aba]();
+  if (!ABAS_COM_NASCENTES.includes(estado.aba) || !usar3d()) {
+    estado.telaAba = tela;
+    return;
+  }
+  // abas com nascentes: o seletor de visão fica no topo (e acompanha a rolagem)
+  const envoltorio = document.createElement("div");
+  envoltorio.className = "tela-com-visao";
+  envoltorio.innerHTML = controleVisao();
+  envoltorio.appendChild(tela);
+  estado.telaAba = envoltorio;
 }
 
 function abrirAba(titulo) {
@@ -1114,14 +1147,14 @@ app.addEventListener("click", (evento) => {
     desenhar();
     return;
   }
-  const botao3d = evento.target.closest("[data-modo3d]");
-  if (botao3d) {
-    // liga ou desliga "Girar com o mouse" / "Girar sozinho" em todas as abas (e no painel do mapa)
-    const chave = botao3d.dataset.modo3d, novo = { [chave]: !modo3d()[chave] };
-    if (window.Relevo3D) window.Relevo3D.definir(novo);
+  const botaoVisao = evento.target.closest("[data-visao]");
+  if (botaoVisao) {
+    // 2D, 3D ou Panorâmica, para todas as abas (e o painel do mapa)
+    const v = botaoVisao.dataset.visao;
+    if (window.Relevo3D) window.Relevo3D.definirVisao(v);
     else {
-      window.OBS_3D_MODO = Object.assign(modo3d(), novo);
-      marcarBotoes3d(window.OBS_3D_MODO);
+      window.OBS_3D_VISAO = v;
+      marcarVisao(v);
     }
     return;
   }
@@ -1206,7 +1239,7 @@ window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").
 
 /* Se o 3D não funcionar, as séries voltam às imagens paradas e as réguas mudam de escala. */
 document.addEventListener("obs-3d-falhou", () => desenharReguas(document.body, true));
-document.addEventListener("obs-3d-modo", (e) => marcarBotoes3d(e.detail)); // os botões mostram se cada modo está ligado
+document.addEventListener("obs-3d-visao", (e) => marcarVisao(e.detail.visao)); // o seletor mostra a visão escolhida
 setTimeout(() => {
   if (window.Relevo3D || window.OBS_3D === false || !TEM_WEBGL) return;
   window.OBS_3D = false; // o motor 3D não carregou: usa as imagens paradas

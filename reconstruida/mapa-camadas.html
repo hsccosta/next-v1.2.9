@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mapa — Observatório das Nascentes v.1.2.13</title>
+  <title>Mapa — Observatório das Nascentes v.1.2.14</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; }
@@ -37,8 +37,11 @@
     .anos canvas { aspect-ratio: 101 / 112; }
     html.modo-arraste-3d .anos canvas { cursor: grab; touch-action: pan-y; }
     .controles-3d { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
-    .botao-3d { min-height: 34px; padding: 4px 10px; border: 1px solid #9cc7ea; border-radius: 17px; background: #fff; color: #1565c0; font: 13px system-ui, sans-serif; cursor: pointer; }
+    .botao-3d { min-height: 34px; min-width: 44px; padding: 4px 10px; border: 1px solid #9cc7ea; border-radius: 17px; background: #fff; color: #1565c0; font: 600 13px system-ui, sans-serif; cursor: pointer; }
     .botao-3d[aria-pressed=true] { background: #1e88e5; border-color: #1e88e5; color: #fff; }
+    .rotulo-visao { align-self: center; font: 600 13px system-ui, sans-serif; }
+    .selo-fogo { display: flex; align-items: center; justify-content: center; gap: 2px; color: #d84315; font: 600 9.5px system-ui, sans-serif; white-space: nowrap; }
+    html[data-tema="escuro"] .selo-fogo { color: #ff8a65; }
     .link-corrigir { min-height: 38px; margin: 4px 0; padding: 6px 10px; border: 1px dashed #d97706; border-radius: 8px; background: #fff8eb; color: #8a4b00; font: 13px system-ui, sans-serif; cursor: pointer; text-align: left; }
     html[data-tema="escuro"] .botao-3d { background: #1d242b; border-color: #3d5a75; color: #9fd0f5; }
     html[data-tema="escuro"] .botao-3d[aria-pressed=true] { background: #1e88e5; color: #fff; }
@@ -95,9 +98,9 @@
         elevation: 'Altitude:', elevationText: 'nascente {z} m · mais alto {a} m · mais baixo {b} m (círculo de 100 m)', zoning: 'APA / zoneamento', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propriedade/CAR', linked: 'Propriedades associadas:', carCode: 'CAR', area: 'Área no CAR', status: 'Situação', condition: 'Condição', noCar: 'fora de imóveis do CAR',
         classes: 'MapBiomas no círculo de 50 m (2023)', predominant: 'Classe predominante:', code: 'Cód.', class: 'Classe', areaCol: 'Área', none: 'Sem classes informadas.',
-        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D (abrem de frente; com os botões, giram com o mouse ou sozinhos, todos juntos): classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
+        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D (2D de cima, 3D para girar com o mouse, Panorâmica girando sozinha; vale também para o app). Laranja-avermelhado translúcido: cicatriz de fogo do ano, com a área queimada sob o ano. classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
         notLinked: 'Nenhum registro da planilha foi associado a esta nascente.', carPopup: 'Propriedade {n}', carArea: 'Área declarada: {a} ha',
-        turnMouse: 'Girar com o mouse', turnAuto: 'Girar sozinho', question: '⚑ Esta nascente não existe ou está em outro lugar? Avise-nos', springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
+        visao: 'Visão:', v2d: '2D', v3d: '3D', vPan: 'Panorâmica', fire: 'Fogo (área queimada no círculo de 100 m):', fireYear: '{ano}: {a} (APP de 50 m: {b})', fireNone: 'nenhum registro de 2016 a 2025.', fireTitle: 'Área queimada em {ano}: {a} no círculo de 100 m ({b} na APP de 50 m)', question: '⚑ Esta nascente não existe ou está em outro lugar? Avise-nos', springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
         situacao: { AT: 'Ativo', PE: 'Pendente', CA: 'Cancelado' },
       },
       en: {
@@ -109,9 +112,9 @@
         elevation: 'Elevation:', elevationText: 'spring {z} m · highest {a} m · lowest {b} m (100 m circle)', zoning: 'APA / zoning', zone: 'Zone:', subzone: 'Subzone:', acronym: 'Code:',
         property: 'Property/CAR', linked: 'Linked properties:', carCode: 'CAR', area: 'Area in the CAR', status: 'Status', condition: 'Condition', noCar: 'not in a CAR property',
         classes: 'MapBiomas in the 50 m circle (2023)', predominant: 'Predominant class:', code: 'Code', class: 'Class', areaCol: 'Area', none: 'No classes.',
-        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks (they open in the front view; use the buttons to turn all of them with the mouse or automatically): MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
+        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks (2D from above, 3D to turn with the mouse, Panoramic turns automatically; this also applies to the app). Translucent red-orange: fire scar of the year, with the burned area below the year. MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
         notLinked: 'No table row is linked to this spring.', carPopup: 'Property {n}', carArea: 'Declared area: {a} ha',
-        turnMouse: 'Turn with the mouse', turnAuto: 'Turn automatically', question: '⚑ Is this spring not here, or at a different location? Tell us', springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
+        visao: 'View:', v2d: '2D', v3d: '3D', vPan: 'Panoramic', fire: 'Fire (burned area in the 100 m circle):', fireYear: '{ano}: {a} (50 m APP: {b})', fireNone: 'no record from 2016 to 2025.', fireTitle: 'Burned area in {ano}: {a} in the 100 m circle ({b} in the 50 m APP)', question: '⚑ Is this spring not here, or at a different location? Tell us', springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
         situacao: { AT: 'Active', PE: 'Pending', CA: 'Cancelled' },
       },
       es: {
@@ -123,9 +126,9 @@
         elevation: 'Altitud:', elevationText: 'naciente {z} m · más alto {a} m · más bajo {b} m (círculo de 100 m)', zoning: 'APA / zonificación', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propiedad/CAR', linked: 'Propiedades asociadas:', carCode: 'CAR', area: 'Área en el CAR', status: 'Situación', condition: 'Condición', noCar: 'fuera de inmuebles del CAR',
         classes: 'MapBiomas en el círculo de 50 m (2023)', predominant: 'Clase predominante:', code: 'Cód.', class: 'Clase', areaCol: 'Área', none: 'Sin clases informadas.',
-        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D (abren de frente; con los botones, giran con el mouse o solos, todos juntos): clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
+        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D (2D desde arriba, 3D para girar con el mouse, Panorámica girando sola; vale también para la aplicación). Rojo anaranjado translúcido: cicatriz de fuego del año, con el área quemada bajo el año. clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
         notLinked: 'Ningún registro de la planilla se asoció a esta naciente.', carPopup: 'Propiedad {n}', carArea: 'Área declarada: {a} ha',
-        turnMouse: 'Girar con el mouse', turnAuto: 'Girar solo', question: '⚑ ¿Esta naciente no existe o está en otro lugar? Avísenos', springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
+        visao: 'Vista:', v2d: '2D', v3d: '3D', vPan: 'Panorámica', fire: 'Fuego (área quemada en el círculo de 100 m):', fireYear: '{ano}: {a} (APP de 50 m: {b})', fireNone: 'ningún registro de 2016 a 2025.', fireTitle: 'Área quemada en {ano}: {a} en el círculo de 100 m ({b} en la APP de 50 m)', question: '⚑ ¿Esta naciente no existe o está en otro lugar? Avísenos', springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
         situacao: { AT: 'Activo', PE: 'Pendiente', CA: 'Cancelado' },
       },
     };
@@ -154,6 +157,7 @@
     let consultaByGeoId = {};
     let consultasMultiplasByGeoId = {};
     let coordenadas = {};
+    let fogo = {}; // área queimada por nascente e ano (data/fogo_2016_2025.json)
 
     function escapeHtml(value) {
       return String(value ?? '—').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -175,23 +179,37 @@
       const quadro = (ano) => tem3d && window.OBS_3D !== false
         ? `<canvas class="c3d" data-nascente="${Number(idNascente)}" data-ano="${ano}" data-img="${imagem(idNascente, ano)}" width="1" height="1" role="img" aria-label="${rotulo(ano)}"></canvas>`
         : `<img loading="lazy" src="${imagem(idNascente, ano)}" alt="${rotulo(ano)}">`;
-      // os dois botões valem também para o app (o motor 3D repassa para a página de cima)
-      const modo = (window.Relevo3D && window.Relevo3D.modo) || {};
+      // o seletor de visão vale também para o app (o motor 3D repassa para a página de cima)
+      const v = (window.Relevo3D && window.Relevo3D.visao) || '2d';
+      const botao = (k, r) => `<button type="button" class="botao-3d" data-visao="${k}" aria-pressed="${v === k}">${m(r)}</button>`;
       const botoes = tem3d && window.OBS_3D !== false
-        ? `<div class="controles-3d"><button type="button" class="botao-3d" data-modo3d="arraste" aria-pressed="${!!modo.arraste}">${m('turnMouse')}</button><button type="button" class="botao-3d" data-modo3d="giro" aria-pressed="${!!modo.giro}">${m('turnAuto')}</button></div>`
+        ? `<div class="controles-3d"><span class="rotulo-visao">${m('visao')}</span>${botao('2d', 'v2d')}${botao('3d', 'v3d')}${botao('panoramica', 'vPan')}</div>`
         : '';
-      return `${botoes}<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}</figcaption>${quadro(ano)}</figure>`).join('')}</div>`;
+      const fogoN = fogo[String(Number(idNascente))] || {};
+      const selo = (ano) => {
+        const e = fogoN[String(ano)];
+        if (!e) return '';
+        const tt = m('fireTitle', { ano, a: areaTexto(e.circulo_100m_m2), b: areaTexto(e.app_50m_m2) });
+        return `<span class="selo-fogo" title="${escapeHtml(tt)}"><svg width="8" height="10" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 0c1 3 4.2 4.3 4.2 7.6A4.2 4.2 0 0 1 .8 7.6C.8 5.6 2.3 4.4 2.9 3c.5 1.4 1.4 2 2 2.5C5.5 4 5.6 2 5 0z" fill="currentColor"/></svg>${areaTexto(e.circulo_100m_m2)}</span>`;
+      };
+      return `${botoes}<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}${selo(ano)}</figcaption>${quadro(ano)}</figure>`).join('')}</div>`;
+    }
+    const areaTexto = (m2) => (m2 >= 1000 ? `${(m2 / 10000).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} ha` : `${Math.round(m2).toLocaleString(LOCALE)} m²`);
+    function linhaFogo(idNascente) {
+      const f = fogo[String(Number(idNascente))];
+      const txt = f ? Object.keys(f).sort().map((ano) => m('fireYear', { ano, a: areaTexto(f[ano].circulo_100m_m2), b: areaTexto(f[ano].app_50m_m2) })).join('; ') : m('fireNone');
+      return `<p><strong>${m('fire')}</strong> ${escapeHtml(txt)}</p>`;
     }
     document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-modo3d]');
-      if (b && window.Relevo3D) { const k = b.dataset.modo3d; window.Relevo3D.definir({ [k]: !window.Relevo3D.modo[k] }); return; }
+      const b = e.target.closest('[data-visao]');
+      if (b && window.Relevo3D) { window.Relevo3D.definirVisao(b.dataset.visao); return; }
       const c = e.target.closest('[data-corrigir-mapa]');
       if (c) {
         try { window.parent.OBS_abrirCorrecao({ tipo: 'existencia', nascente: c.dataset.corrigirMapa }); } catch (erro) { /* mapa aberto fora do app */ }
       }
     });
-    document.addEventListener('obs-3d-modo', (e) => {
-      document.querySelectorAll('[data-modo3d]').forEach((b) => b.setAttribute('aria-pressed', String(!!e.detail[b.dataset.modo3d])));
+    document.addEventListener('obs-3d-visao', (e) => {
+      document.querySelectorAll('[data-visao]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.visao === e.detail.visao)));
     });
     const podeCorrigir = (() => { try { return window.parent !== window && typeof window.parent.OBS_abrirCorrecao === 'function'; } catch (e) { return false; } })();
     function linhaCoordenadas(idNascente) {
@@ -221,6 +239,7 @@
         <h3>${m('panelTitle')}</h3>
         <p><strong>${m('spring')}</strong> ${escapeHtml(consulta.id_planilha)}</p>
         ${linhaCoordenadas(consulta.id_planilha)}
+        ${linhaFogo(consulta.id_planilha)}
         ${podeCorrigir ? `<button type="button" class="link-corrigir" data-corrigir-mapa="${Number(consulta.id_planilha)}">${m('question')}</button>` : ''}
         <p class="muted"><strong>${m('source')}</strong> ${m('sourceText')}</p>
         <h4>${m('zoning')}</h4>
@@ -267,7 +286,9 @@
       carregarJson('car.geojson'),
       carregarJson('nascentes_50m_municipio_campinas.geojson'),
       carregarJson('nascentes_50m_apa_campinas.geojson'),
-    ]).then(([consultas, coord, campinas, apa, car, nascMun, nascApa]) => {
+      carregarJson('fogo_2016_2025.json').catch(() => ({ nascentes: {} })),
+    ]).then(([consultas, coord, campinas, apa, car, nascMun, nascApa, dadosFogo]) => {
+      fogo = dadosFogo.nascentes || {};
       consultaByGeoId = consultas.por_geo_id || {};
       consultasMultiplasByGeoId = consultas.registros_por_geo_id || {};
       coordenadas = coord.nascentes || {};

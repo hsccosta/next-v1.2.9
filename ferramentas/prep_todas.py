@@ -17,6 +17,12 @@ import vista3d_final as V
 # pastas de entrada (mude com as variáveis de ambiente PNG_2D e MDE_NPZ; no Windows: Downloads\lulc e
 # Downloads\lulc_relevo\_script\mde_nascentes.npz). Precisa de vista3d_final.py na mesma pasta.
 PNG = os.environ.get('PNG_2D', '/home/claude/lulc_gerar/saida')
+# cicatrizes de fogo (v.1.2.14): imagens 1200 x 1200 px de fire_2016-2025 (círculo de 100 m com centro em 599,5 px e raio
+# de 585,5 px; fogo em vermelho) e a tabela data/fogo_2016_2025.json, que diz quais nascentes e anos têm fogo
+FOGO_DIR = os.environ.get('FOGO_DIR', '/mnt/user-data/uploads/observatório das nascentes/fire_2016-2025/fire_2016-2025')
+FOGO = json.load(open(os.environ.get('FOGO_JSON', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'fogo_2016_2025.json')), encoding='utf-8'))['nascentes']
+FOGO_C, FOGO_R = 599.5, 585.5
+COR_FOGO, ALFA_FOGO = np.array([1.0, 0.27, 0.0]), 0.55             # laranja-avermelhado translúcido
 NPZ = os.environ.get('MDE_NPZ', '/mnt/user-data/uploads/Downloads/lulc_relevo/_script/mde_nascentes.npz')
 ANOS = list(range(2016, 2024))
 N, MARGEM = 248, 4                 # o círculo ocupa 248 px; 4 px de borda repetida em volta (256 px por ano)
@@ -30,6 +36,16 @@ def interpola(z, gx, gy):
     L, C = (V.MEIO - gy) / V.RES - .5, (gx + V.MEIO) / V.RES - .5
     a, b = L.astype(int), C.astype(int); u, w = L - a, C - b
     return (z[a, b] * (1 - u) + z[a + 1, b] * u) * (1 - w) + (z[a, b + 1] * (1 - u) + z[a + 1, b + 1] * u) * w
+
+def mascara_fogo(i, ano, gx, gy):
+    """Área queimada no ano, na grade da textura (None se a nascente não teve fogo naquele ano)."""
+    if str(ano) not in FOGO.get(str(i), {}): return None
+    a = np.asarray(Image.open(f'{FOGO_DIR}/{ano}/{i:04d}.png').convert('RGB'))
+    px = np.clip(np.rint(FOGO_C + gx * FOGO_R / 100), 0, 1199).astype(int)
+    py = np.clip(np.rint(FOGO_C - gy * FOGO_R / 100), 0, 1199).astype(int)
+    s = a[py, px].astype(int)
+    m = (s[..., 0] > 150) & (s[..., 1] < 120) & (s[..., 2] < 120)
+    return ~V.engorda(~V.engorda(m, 1), 1)                             # fecha o risco do círculo de 50 m desenhado na imagem
 
 def uma(i):
     global Z
@@ -51,9 +67,9 @@ def uma(i):
     nrm = np.hypot(dx, dy)
     if nrm > 1e-6:
         ux, uy = dx / nrm, dy / nrm; al = gx * ux + gy * uy; tr = gx * -uy + gy * ux
-        # seta 25% mais grossa que na v.1.2.12 (haste 1,1 -> 1,375 m de meia largura; ponta .55 -> .6875)
-        seta = ((al >= 2.6) & (al <= 30) & (np.abs(tr) <= 1.375)) | ((al >= 30) & (al <= 40) & (np.abs(tr) <= (40 - al) * .6875))
-        borda = V.engorda(seta, 2) & ~seta                                # borda preta de 2 px, para a seta não sumir nos tons claros
+        # v.1.2.14: seta branca bem mais grossa (haste de 4,4 m, ponta de 20 m) e borda fina, para ler como seta branca
+        seta = ((al >= 2.6) & (al <= 28) & (np.abs(tr) <= 2.2)) | ((al >= 28) & (al <= 40) & (np.abs(tr) <= (40 - al) * .85))
+        borda = V.engorda(seta, 1) & ~seta
     fora = r > 99.4                                                     # fora do círculo: repete a cor da borda
     fi = np.clip(np.rint((100 - gy[fora] * 99.4 / r[fora]) / 200 * (N - 1)), 0, N - 1).astype(int)
     fj = np.clip(np.rint((gx[fora] * 99.4 / r[fora] + 100) / 200 * (N - 1)), 0, N - 1).astype(int)
@@ -62,6 +78,10 @@ def uma(i):
     for k, ano in enumerate(ANOS):
         q = V.amostra_png(f'{PNG}/{ano}/{i:04d}.png', dict(gx=gx, gy=gy, r=r))
         c = q[..., :3].astype(float) / 255
+        fogo = mascara_fogo(i, ano, gx, gy)
+        if fogo is not None:                                            # cicatriz de fogo do ano, translúcida, por baixo das linhas
+            fogo &= dentro
+            c[fogo] = c[fogo] * (1 - ALFA_FOGO) + COR_FOGO * ALFA_FOGO
         c[lin] *= .55
         c[app] = .05
         if q_ant is not None:
