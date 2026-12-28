@@ -1032,7 +1032,7 @@ function abaSobre() {
   const explicacoes = ["imagens", "regua", "coordenadas", "classes", "propriedade", "transicoes"]
     .map((k) => `<li>${(INFO[estado.idioma] || INFO.pt)[k]}</li>`)
     .join("");
-  return elemento(`<section class="sobre"><h4>${esc(t("aboutTitle"))}</h4><p>${esc(t("aboutText"))} (v.${VERSAO})</p><h5>${esc(t("aboutSources"))}</h5><ul>${fontes}</ul><ul class="sobre-explicacoes">${explicacoes}</ul><p>${esc(t("aboutContact"))}</p></section>`);
+  return elemento(`<section class="sobre"><h4>${esc(t("aboutTitle"))}</h4><p>${esc(MODO_USUARIO ? t("aboutText").split(/(?<=\.) /)[0] : t("aboutText"))} (v.${VERSAO})</p><h5>${esc(t("aboutSources"))}</h5><ul>${fontes}</ul><ul class="sobre-explicacoes">${explicacoes}</ul><p>${esc(t("aboutContact"))}</p></section>`);
 }
 
 const MONTAR_ABA = {
@@ -1051,6 +1051,13 @@ const MONTAR_ABA = {
 /* Parte de cima da página                                              */
 /* ------------------------------------------------------------------ */
 
+/* Versão para quem usa (a página principal do site): sem as partes de desenvolvimento, isto é, sem as abas
+   Plataforma e Inteligência Ambiental, a faixa da etapa, a faixa da API e o link da versão anterior.
+   A página de reconstruida/ continua com tudo, para quem desenvolve. */
+const MODO_USUARIO = window.OBS_MODO === "usuario";
+const ABAS_DESENVOLVIMENTO = ["Plataforma", "Inteligência Ambiental"];
+const ABAS_VISIVEIS = MODO_USUARIO ? ABAS.filter((a) => !ABAS_DESENVOLVIMENTO.includes(a)) : ABAS;
+
 function cabecalho() {
   return `<header class="project-header"><img class="project-logo" src="${BASE}/logo-observatorio-nascentes.webp" alt="Logo" width="80" height="80"><h2 class="titulo-principal">${esc(t("titleLead"))} <span>${esc(t("titleMiddle"))}</span><br>${esc(t("titleEnd"))} <span>v.${VERSAO} - ${esc(t("apa"))}</span></h2></header>`;
 }
@@ -1064,7 +1071,7 @@ function esbocoCelular() {
   const atalhos = ["Buscar por Nascente", "Buscar por Propriedade", "Mapa"]
     .map((aba) => `<button class="mobile-action-card" data-aba="${aba}"><strong>${esc(nomeAba(aba))}</strong><span>${esc(aba === "Mapa" ? t("openMap") : t("quickSearch"))}</span></button>`)
     .join("");
-  return `<section class="mobile-light-sketch"><div><span class="badge-plan">${esc(t("sketchBadge"))}</span><h3>${esc(t("sketchTitle"))}</h3><p>${esc(t("sketchText"))}</p></div><div class="mobile-language-row" aria-label="${esc(t("language"))}">${idiomas}${tema}</div><div class="mobile-card-grid">${atalhos}<button class="mobile-action-card" data-aba="Identificação"><strong>${esc(nomeAba("Identificação"))}</strong><span>${esc(t("fieldMode"))}</span></button><button class="mobile-action-card" data-aba="Plataforma"><strong>${esc(nomeAba("Plataforma"))}</strong><span>${esc(t("savedDraft"))}</span></button></div></section>`;
+  return `<section class="mobile-light-sketch"><div><span class="badge-plan">${esc(t("sketchBadge"))}</span><h3>${esc(t("sketchTitle"))}</h3><p>${esc(t("sketchText"))}</p></div><div class="mobile-language-row" aria-label="${esc(t("language"))}">${idiomas}${tema}</div><div class="mobile-card-grid">${atalhos}<button class="mobile-action-card" data-aba="Identificação"><strong>${esc(nomeAba("Identificação"))}</strong><span>${esc(t("fieldMode"))}</span></button>${MODO_USUARIO ? "" : `<button class="mobile-action-card" data-aba="Plataforma"><strong>${esc(nomeAba("Plataforma"))}</strong><span>${esc(t("savedDraft"))}</span></button>`}</div></section>`;
 }
 
 function faixaEtapa() {
@@ -1080,11 +1087,12 @@ function faixaApi(situacao) {
 }
 
 function botoesTopo() {
+  if (MODO_USUARIO) return `<div class="top-actions"><button data-aba="Mapa">${esc(t("openMap"))}</button></div>`;
   return `<div class="top-actions"><button data-aba="Mapa">${esc(t("openMap"))}</button><button data-aba="Plataforma">${esc(t("seePlatform"))}</button><button data-aba="Inteligência Ambiental">${esc(t("seeIntelligence"))}</button><a class="btn" href="${LINK_BASE_ANTERIOR}">${esc(t("previousBase"))}</a></div>`;
 }
 
 function barraDeAbas() {
-  const botoes = ABAS.map((aba) => `<button class="tabbtn ${estado.aba === aba ? "active" : ""}" data-aba="${aba}">${esc(nomeAba(aba))}</button>`).join("");
+  const botoes = ABAS_VISIVEIS.map((aba) => `<button class="tabbtn ${estado.aba === aba ? "active" : ""}" data-aba="${aba}">${esc(nomeAba(aba))}</button>`).join("");
   return `<nav class="tabs" aria-label="${esc(t("tabsLabel"))}">${botoes}</nav>`;
 }
 
@@ -1103,7 +1111,8 @@ function aplicarTemaEIdioma() {
 /* Monta a parte de cima e a aba aberta. */
 function desenhar() {
   aplicarTemaEIdioma();
-  app.innerHTML = cabecalho() + esbocoCelular() + faixaEtapa() + faixaApi(estado.situacaoApi) + botoesTopo() + barraDeAbas();
+  const faixas = MODO_USUARIO ? "" : faixaEtapa() + faixaApi(estado.situacaoApi); // só na versão de desenvolvimento
+  app.innerHTML = cabecalho() + esbocoCelular() + faixas + botoesTopo() + barraDeAbas();
   app.appendChild(estado.telaAba);
   app.insertAdjacentHTML("beforeend", balaoCorrecao()); // balão "Sugerir correção", em todas as abas
 }
@@ -1254,7 +1263,7 @@ setTimeout(() => {
 
 /* Abre a aba indicada no endereço (ex.: .../#Mapa). */
 const abaDoEndereco = decodeURIComponent(window.location.hash.replace("#", ""));
-if (abaDoEndereco && ABAS.includes(abaDoEndereco)) estado.aba = abaDoEndereco;
+if (abaDoEndereco && ABAS_VISIVEIS.includes(abaDoEndereco)) estado.aba = abaDoEndereco;
 montarAba();
 desenhar();
 

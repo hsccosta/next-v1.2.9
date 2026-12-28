@@ -2,8 +2,8 @@
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.14 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo (visões 2D, 3D e Panorâmica) com as cicatrizes de fogo, ficha de campo com biodiversidade, balão para sugerir correções, régua de altitudes e inclinação, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
-| v.1.2.13 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.14, aberta pela pasta do código. |
+| v.1.2.14 (atual), para quem usa | https://hsccosta.github.io/next-v1.2.9/ | Versão para o público: as consultas, o mapa, a ficha de campo e a aba Sobre, sem as partes de desenvolvimento (abas Plataforma e Inteligência Ambiental, faixas da etapa e da API, link da versão anterior). |
+| v.1.2.14, para quem desenvolve | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma versão, com todas as abas e faixas. É a página da pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
