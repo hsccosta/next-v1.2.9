@@ -30,7 +30,7 @@ body,button,h1,h2,h3,h4,h5,input,label,select,textarea{font-family:Times New Rom
 .regua-nasc-borda{fill:#fff;stroke:#08306b;stroke-width:.8}
 .regua-nasc{fill:#08306b}
 .regua-chave{fill:none;stroke:currentColor;stroke-width:1.2}
-.regua-dif{fill:currentColor;font-size:15px;font-weight:700}
+.regua-dif{fill:currentColor;font-size:12px;font-weight:400} /* mesmo tamanho dos outros números, sem negrito */
 @media (max-width:760px){.serie .lulc-symmetric-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.regua{flex-basis:112px}}
 /* Ícone ⓘ e sua explicação */
 .info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:4px;border:1.5px solid #42a5f5;border-radius:50%;color:#1e88e5;font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:help;vertical-align:middle;box-sizing:border-box;user-select:none}
@@ -108,6 +108,86 @@ html[data-tema="escuro"] .info-texto b{color:#9fd0f5}
 html[data-tema="escuro"] .btn,html[data-tema="escuro"] .top-actions button{background:#1e88e5}
 
 /* ---- v.1.2.12: blocos 3D girando ---- */
-canvas.c3d{display:block;width:100%;height:auto;aspect-ratio:101/110;background:transparent;cursor:grab;touch-action:pan-y}
+canvas.c3d{display:block;width:100%;height:auto;aspect-ratio:101/112;background:transparent}
+html.modo-arraste-3d canvas.c3d{cursor:grab;touch-action:pan-y}
 html.arrastando-3d,html.arrastando-3d *{cursor:grabbing!important;user-select:none}
 .transicao-par canvas.c3d{max-width:160px;margin:0 auto}
+
+/* ---- v.1.2.13: botões do 3D, inclinação, balão de correção, formulários ---- */
+.controles-3d{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 6px}
+.botao-3d{min-height:36px;padding:4px 12px;border:1px solid #9cc7ea;border-radius:18px;background:#fff;color:#1565c0;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+.botao-3d::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border:1.5px solid currentColor;border-radius:50%;vertical-align:-1px}
+.botao-3d[aria-pressed=true]{background:#1e88e5;border-color:#1e88e5;color:#fff}
+.botao-3d[aria-pressed=true]::before{background:#fff;border-color:#fff}
+.botao-3d:focus-visible,.balao-correcao:focus-visible,.link-corrigir:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
+.dica-arraste{display:none;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#5b6b74}
+html.modo-arraste-3d .dica-arraste{display:inline}
+.regua-inclinacao{display:flex;align-items:center;margin-top:6px}
+.angulo-base{stroke:currentColor;stroke-width:1.4;fill:none}
+.angulo-lado{stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.angulo-arco{stroke:currentColor;stroke-width:1;fill:none}
+.mostrar-mais{display:block;margin:10px auto;min-height:44px;padding:8px 18px;border:1px solid #9cc7ea;border-radius:8px;background:#f3f8fc;color:#1565c0;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+.link-corrigir{min-height:40px;padding:6px 12px;border:1px dashed #d97706;border-radius:8px;background:#fff8eb;color:#8a4b00;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;text-align:left}
+.balao-correcao{position:fixed;right:16px;bottom:16px;z-index:900;display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px;border:0;border-radius:24px 24px 6px 24px;background:#d97706;color:#fff;font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer}
+.balao-correcao svg{flex:none}
+.balao-correcao svg path:first-child{fill:#fff}
+.balao-correcao svg path:last-child{stroke:#d97706}
+@media (max-width:560px){.balao-correcao{right:10px;bottom:10px;padding:10px 14px;font-size:14px}}
+dialog.dialogo-form{width:min(640px,calc(100vw - 20px));max-height:calc(100vh - 20px);padding:0;border:0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog.dialogo-form::backdrop{background:rgba(10,20,30,.45)}
+.dialogo-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-16px;background:inherit;padding-top:4px}
+.dialogo-topo h3{margin:0}
+.fechar-dialogo{width:40px;height:40px;border:0;border-radius:50%;background:#eef3f7;font-size:24px;line-height:1;cursor:pointer;color:#333}
+.form-obs{display:grid;gap:12px;padding:16px;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2d2f}
+dialog .form-obs{background:#fff}
+.form-obs h4{margin:4px 0 6px;font-size:18px;color:#1565c0}
+.form-obs section{display:grid;gap:10px;padding:14px;border:1px solid #dde6ee;border-radius:10px}
+.form-obs label{display:grid;gap:4px;font-weight:600;font-size:15px}
+.form-obs input:not([type=checkbox]):not([type=radio]),.form-obs select,.form-obs textarea{width:100%;box-sizing:border-box;min-height:44px;padding:8px 10px;border:1px solid #b9c7d3;border-radius:8px;font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#1f2d2f}
+.form-obs fieldset{margin:0;padding:10px 12px;border:1px solid #dde6ee;border-radius:10px;min-width:0}
+.form-obs legend{padding:0 6px;font-weight:700}
+.linha-2,.linha-3{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.linha-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.linha-2,.linha-3{grid-template-columns:minmax(0,1fr)}}
+.opcoes-cartoes{display:grid;gap:8px}
+.opcao-cartao,.chip{display:flex!important;grid-template-columns:none;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
+.opcao-cartao{padding:10px 12px;border:1.5px solid #c9d6e2;border-radius:10px}
+.opcao-cartao:has(input:checked){border-color:#1e88e5;background:#eaf4fd}
+.opcoes-chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:6px 12px;border:1.5px solid #c9d6e2;border-radius:20px}
+.chip:has(input:checked){border-color:#1e88e5;background:#eaf4fd}
+.opcao-cartao input,.chip input,.caixa input{width:20px;height:20px;margin:0;flex:none}
+.caixa{display:flex!important;align-items:flex-start;gap:10px;font-weight:400!important}
+.termo details{margin-bottom:8px}
+.termo summary{cursor:pointer;color:#1565c0;font-weight:600;min-height:32px}
+.texto-termo{max-height:280px;overflow:auto;padding:4px 12px;border-left:3px solid #9cc7ea;font-size:14px}
+.texto-termo h4{font-size:16px}
+.form-obs:not([data-tipo=posicao]) .so-posicao{display:none}
+.form-obs:not([data-tipo=posicao]):not([data-tipo=existencia]) .so-existencia-posicao{display:none}
+.erro-form{margin:0;color:#b42318;font-weight:600}
+.erro-form:empty{display:none}
+.acoes-form{display:flex;flex-wrap:wrap;gap:8px}
+.acoes-form button,.botao-gps-form{min-height:44px;padding:8px 16px;border:1px solid #9cc7ea;border-radius:8px;background:#fff;color:#1565c0;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;justify-self:start}
+.acoes-form .botao-primario{background:#1e88e5;border-color:#1e88e5;color:#fff;font-weight:600}
+.especie{display:grid;gap:8px;background:#f7fafc}
+.especie[data-reino=animal]{background:#fbf7f1}
+.remover-especie{justify-self:end;min-height:36px;padding:4px 12px;border:1px solid #e3b4ae;border-radius:8px;background:#fff;color:#b42318;cursor:pointer}
+.intro-ficha{margin:0;font-size:16px}
+html[data-tema="escuro"] .botao-3d{background:#1b2128;border-color:#3d5a75;color:#9fd0f5}
+html[data-tema="escuro"] .botao-3d[aria-pressed=true]{background:#1e88e5;border-color:#1e88e5;color:#fff}
+html[data-tema="escuro"] .dica-arraste{color:#a9b2bb}
+html[data-tema="escuro"] .mostrar-mais{background:#1b2128;border-color:#3d5a75;color:#9fd0f5}
+html[data-tema="escuro"] .link-corrigir{background:#2a2012;border-color:#b77418;color:#f5c27a}
+html[data-tema="escuro"] dialog .form-obs,html[data-tema="escuro"] .form-obs input:not([type=checkbox]):not([type=radio]),html[data-tema="escuro"] .form-obs select,html[data-tema="escuro"] .form-obs textarea,html[data-tema="escuro"] .acoes-form button,html[data-tema="escuro"] .botao-gps-form,html[data-tema="escuro"] .remover-especie{background:#1b2128;color:#e4e7ea;border-color:#3d4a57}
+html[data-tema="escuro"] .form-obs{color:#e4e7ea}
+html[data-tema="escuro"] .form-obs h4,html[data-tema="escuro"] .termo summary{color:#82c1f2}
+html[data-tema="escuro"] .form-obs section,html[data-tema="escuro"] .form-obs fieldset,html[data-tema="escuro"] .opcao-cartao,html[data-tema="escuro"] .chip{border-color:#3d4a57}
+html[data-tema="escuro"] .opcao-cartao:has(input:checked),html[data-tema="escuro"] .chip:has(input:checked){background:#14324d;border-color:#42a5f5}
+html[data-tema="escuro"] .especie{background:#182027}
+html[data-tema="escuro"] .especie[data-reino=animal]{background:#221d16}
+html[data-tema="escuro"] .acoes-form .botao-primario{background:#1e88e5;border-color:#1e88e5;color:#fff}
+html[data-tema="escuro"] .fechar-dialogo{background:#2a333c;color:#e4e7ea}
+html[data-tema="escuro"] .erro-form{color:#ff8a80}
+.form-obs label,.form-obs legend,.form-obs h3,.form-obs h4,.form-obs button,.form-obs summary{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.dialogo-topo{padding-bottom:6px;border-bottom:1px solid #e3eaf0}
+html[data-tema="escuro"] .dialogo-topo{border-color:#33404c}

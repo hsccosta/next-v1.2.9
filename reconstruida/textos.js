@@ -10,7 +10,7 @@
    English): frases curtas, uma instrução por frase, palavras simples.
    ===================================================================== */
 
-const VERSAO = "1.2.12";
+const VERSAO = "1.2.13";
 
 /* Endereço da API (FastAPI). Se ela não responder, o app usa os dados
    estáticos da pasta data/. */
@@ -92,7 +92,7 @@ const TEXTOS = {
     seeIntelligence: "Ver inteligência ambiental",
     previousBase: "Ver versão anterior v.1.2.9",
     milestone: "Etapa",
-    milestoneText: "as séries de 2016 a 2023 agora são blocos 3D do relevo, sem exagero, girando juntos: ponto mais alto, mais baixo, curvas de nível, seta do declive e o que mudou a cada ano, com a régua de altitudes à direita; latitude e longitude; explicações em cada ícone ⓘ; modo escuro; e as abas em português, inglês e espanhol.",
+    milestoneText: "a aba Identificação virou uma ficha de campo que funciona, com água, entorno e biodiversidade (plantas e animais), termo de participação e envio por e-mail; em todas as abas, um balão para sugerir correções (inclusive se a nascente não existe ou está em outro lugar); blocos 3D que abrem de frente, com botões para girar com o mouse ou sozinho; e a inclinação do terreno em cada nascente.",
     tabsLabel: "Abas do Observatório",
     tabs: {
       "Buscar por Nascente": "Buscar por Nascente",
@@ -133,6 +133,15 @@ const TEXTOS = {
     coords: "Latitude e longitude:",
     openOsm: "abrir no OpenStreetMap",
     openOurMap: "abrir no mapa do Observatório",
+    turnMouse: "Girar com o mouse",
+    turnAuto: "Girar sozinho",
+    view3d: "Movimento dos blocos 3D",
+    dragHint: "Arraste um bloco. Clique duplo: volta de frente.",
+    slope: "Inclinação do terreno na nascente:",
+    slopeText: "{g}° ({p}%), descendo para {d}",
+    slopeAria: "Inclinação do terreno na nascente: {g} graus",
+    dirNames: { N: "norte", NE: "nordeste", L: "leste", SE: "sudeste", S: "sul", SO: "sudoeste", O: "oeste", NO: "noroeste" },
+    showMore: "Mostrar mais {n} (faltam {r})",
     altitudes: "Altitude da nascente:",
     altitudesText: "{z} m (ponto mais alto {a} m, mais baixo {b} m, no círculo de 100 m)",
     rulerHigh: "mais alto",
@@ -267,7 +276,7 @@ const TEXTOS = {
     seeIntelligence: "See the environmental intelligence",
     previousBase: "See the previous version v.1.2.9",
     milestone: "Step",
-    milestoneText: "The 2016–2023 series are now 3D terrain blocks without vertical exaggeration. All blocks turn together. They show the highest point, the lowest point, contour lines, the slope arrow and the changes from each year, with the elevation ruler at the right. Also: latitude and longitude, an explanation in each ⓘ icon, dark mode, and all tabs in Portuguese, English and Spanish.",
+    milestoneText: "The Identification tab is now a field form that works. It records the water, the area around the spring and the biodiversity (plants and animals), with participation terms and sending by e-mail. All tabs have a balloon to report data errors (also if a spring does not exist or is at a different location). The 3D blocks open from the front, with buttons to turn them with the mouse or automatically. Each spring shows the terrain slope.",
     tabsLabel: "Observatory tabs",
     tabs: {
       "Buscar por Nascente": "Search by Spring",
@@ -307,6 +316,15 @@ const TEXTOS = {
     coords: "Latitude and longitude:",
     openOsm: "open in OpenStreetMap",
     openOurMap: "open in the Observatory map",
+    turnMouse: "Turn with the mouse",
+    turnAuto: "Turn automatically",
+    view3d: "Movement of the 3D blocks",
+    dragHint: "Drag a block. Double-click: go back to the front view.",
+    slope: "Terrain slope at the spring:",
+    slopeText: "{g}° ({p}%), downhill to the {d}",
+    slopeAria: "Terrain slope at the spring: {g} degrees",
+    dirNames: { N: "north", NE: "northeast", L: "east", SE: "southeast", S: "south", SO: "southwest", O: "west", NO: "northwest" },
+    showMore: "Show {n} more ({r} left)",
     altitudes: "Spring elevation:",
     altitudesText: "{z} m (highest point {a} m, lowest point {b} m, in the 100 m circle)",
     rulerHigh: "highest",
@@ -433,7 +451,7 @@ const TEXTOS = {
     seeIntelligence: "Ver inteligencia ambiental",
     previousBase: "Ver versión anterior v.1.2.9",
     milestone: "Etapa",
-    milestoneText: "las series de 2016 a 2023 ahora son bloques 3D del relieve, sin exageración, girando juntos: punto más alto, más bajo, curvas de nivel, flecha de la pendiente y lo que cambió cada año, con la regla de altitudes a la derecha; latitud y longitud; explicaciones en cada ícono ⓘ; modo oscuro; y las pestañas en portugués, inglés y español.",
+    milestoneText: "la pestaña Identificación se volvió una ficha de campo que funciona, con agua, entorno y biodiversidad (plantas y animales), término de participación y envío por correo; en todas las pestañas, un globo para sugerir correcciones (también si la naciente no existe o está en otro lugar); bloques 3D que abren de frente, con botones para girar con el mouse o solos; y la inclinación del terreno en cada naciente.",
     tabsLabel: "Pestañas del Observatorio",
     tabs: {
       "Buscar por Nascente": "Buscar por Naciente",
@@ -473,6 +491,15 @@ const TEXTOS = {
     coords: "Latitud y longitud:",
     openOsm: "abrir en OpenStreetMap",
     openOurMap: "abrir en el mapa del Observatorio",
+    turnMouse: "Girar con el mouse",
+    turnAuto: "Girar solo",
+    view3d: "Movimiento de los bloques 3D",
+    dragHint: "Arrastre un bloque. Doble clic: vuelve de frente.",
+    slope: "Inclinación del terreno en la naciente:",
+    slopeText: "{g}° ({p}%), bajando hacia el {d}",
+    slopeAria: "Inclinación del terreno en la naciente: {g} grados",
+    dirNames: { N: "norte", NE: "noreste", L: "este", SE: "sureste", S: "sur", SO: "suroeste", O: "oeste", NO: "noroeste" },
+    showMore: "Mostrar {n} más (faltan {r})",
     altitudes: "Altitud de la naciente:",
     altitudesText: "{z} m (punto más alto {a} m, más bajo {b} m, en el círculo de 100 m)",
     rulerHigh: "más alto",
@@ -584,8 +611,10 @@ const TEXTOS = {
    feito e de onde vêm os dados. */
 const INFO = {
   pt: {
-    imagens: "<b>Blocos 3D</b>: uso e cobertura da terra (MapBiomas 10 m, coleção beta) no círculo de 100 m em volta da nascente, sobre o relevo, <b>sem exagero vertical</b>. Vista 40° acima do horizonte. Todos os blocos da página giram juntos no sentido horário, uma volta a cada 29 s, para mostrar o relevo de todos os lados.<br><b>Arraste</b> qualquer bloco com o mouse: para os lados gira, para cima e para baixo inclina, todos juntos; ao soltar, o giro continua. No celular, arraste para os lados. Clique duplo volta à vista inicial. Com &quot;reduzir movimento&quot; ligado no aparelho, os blocos não giram sozinhos. Em aparelhos sem 3D aparecem as imagens paradas, com os mesmos símbolos.<br><b>Símbolos</b>: bolinha azul = nascente; linha preta = APP de 50 m; ▲ branco = ponto mais alto do círculo; ▼ preto = ponto mais baixo; linhas finas escuras = curvas de nível a cada 5 m; seta branca = para onde o terreno desce, em média, no círculo de 100 m (não é o caminho exato da água); contorno branco = áreas que mudaram de classe desde o ano anterior.<br><b>Relevo</b>: Copernicus DEM GLO-30 (30 m). É um modelo de superfície: inclui copas e telhados e não mostra canais pequenos.<br>Áreas e porcentagens vêm dos rasters, não dos blocos.",
-    regua: "<b>Régua de altitudes</b> da nascente: ▲ branco = ponto mais alto e ▼ preto = ponto mais baixo do círculo de 100 m (os mesmos símbolos dos blocos), e o ponto azul na altura da nascente. O número à direita da chave é a <b>diferença</b> entre o ponto mais alto e o mais baixo: o desnível do terreno no círculo.<br>A régua usa <b>3,75 vezes</b> a escala vertical dos blocos, para a diferença ficar visível; os blocos não têm exagero. Ao inclinar os blocos, a régua acompanha.<br>Fonte: Copernicus DEM GLO-30, altitudes em metros (EGM2008). O erro de cada altitude pode chegar a 4 m; a diferença entre dois pontos próximos é mais confiável.",
+    imagens: "<b>Blocos 3D</b>: uso e cobertura da terra (MapBiomas 10 m, coleção beta) no círculo de 100 m em volta da nascente, sobre o relevo, <b>sem exagero vertical</b>. Abrem parados e de frente: vistos de cima, com o norte para cima, como um mapa.<br><b>Botões acima da sequência</b> (valem para todas as abas): <b>Girar com o mouse</b>: arraste qualquer bloco para os lados para girar e para cima ou para baixo para inclinar; todos se movem juntos; clique duplo volta de frente; no celular, arraste para os lados. <b>Girar sozinho</b>: todos giram juntos no sentido horário, no ângulo em que estão, uma volta a cada 29 s. Em aparelhos sem 3D aparecem imagens paradas, com os mesmos símbolos.<br><b>Símbolos</b>: bolinha azul = nascente; linha preta = APP de 50 m; ▲ branco = ponto mais alto do círculo; ▼ preto = ponto mais baixo; linhas escuras = curvas de nível a cada 5 m; seta branca = para onde o terreno desce, em média, no círculo de 100 m (não é o caminho exato da água); contorno branco = áreas que mudaram de classe desde o ano anterior.<br><b>Relevo</b>: Copernicus DEM GLO-30 (30 m). É um modelo de superfície: inclui copas e telhados e não mostra canais pequenos.<br>Áreas e porcentagens vêm dos rasters, não dos blocos.",
+    regua: "<b>Régua de altitudes</b> da nascente: ▲ branco = ponto mais alto e ▼ preto = ponto mais baixo do círculo de 100 m (os mesmos símbolos dos blocos), e a bolinha azul na altura da nascente. O número à direita da chave é a diferença entre o ponto mais alto e o mais baixo: o desnível do terreno em volta.<br><b>Para que serve</b>: comparar o relevo das nascentes (a escala é a mesma em todas) e ver onde a nascente fica no desnível. Em geral, a nascente fica na metade de baixo; uma nascente perto do ponto mais alto pode estar com a posição errada. Nesse caso, use o balão “Sugerir correção”.<br>Fonte: Copernicus DEM GLO-30, altitudes em metros (EGM2008). O erro de cada altitude pode chegar a 4 m; a diferença entre dois pontos próximos é mais confiável.",
+    modos3d: "<b>Girar com o mouse</b>: ligado, você arrasta qualquer bloco e todos se movem juntos: para os lados giram, para cima ou para baixo inclinam. Clique duplo volta à vista de frente. No celular, arraste para os lados (para cima e para baixo a página rola). <b>Girar sozinho</b>: ligado, todos os blocos giram juntos no sentido horário, no ângulo em que estão. Os dois botões valem para todas as abas; desligados, os blocos ficam parados e a página fica mais leve.",
+    inclinacao: "<b>Inclinação do terreno na nascente</b>: o ângulo do terreno no ponto da nascente, calculado pela diferença de altitude 10 m para cada lado. 0° é plano; 10° equivale a cerca de 18% de declive; 45° seria 100%. O desenho mostra o ângulo de verdade, sem exagero.<br>Fonte: Copernicus DEM GLO-30 (30 m), reamostrado para 5 m. O modelo de 30 m suaviza o terreno: barrancos e grotas pequenas não aparecem. A seta branca nos blocos mostra para onde o terreno desce.",
     coordenadas: "<b>Latitude e longitude</b> em graus decimais (SIRGAS 2000, compatível com GPS e mapas na internet), convertidas das coordenadas X/Y da planilha (UTM fuso 23 sul, EPSG:31983).<br>Os dois links abrem o ponto no OpenStreetMap (em outra janela) ou no mapa do Observatório (aba Mapa), já com os dados desta nascente.<br>A altitude da nascente vem do Copernicus DEM GLO-30.",
     classes: "<b>Classes em 2023</b> no círculo de 50 m da nascente (7.854 m²): área de cada classe do MapBiomas 10 m e a porcentagem do círculo. A classe predominante é a de maior área.<br>Calculado com os mesmos rasters das imagens (planilha 0001 corrigida em 27/12/2026).",
     zona: "<b>Zona e subzona</b> do zoneamento da APA de Campinas em que a nascente está (Plano de Manejo da APA).",
@@ -597,8 +626,10 @@ const INFO = {
     propriedadeBusca: "Digite o <b>número da propriedade</b> (o mesmo do mapa) ou o <b>código CAR</b>, completo ou parte. Digite \"sem car\" para ver as nascentes fora de imóveis do CAR.",
   },
   en: {
-    imagens: "<b>3D blocks</b>: land use and land cover (MapBiomas 10 m, beta collection) in the 100 m circle around the spring, on the terrain, <b>without vertical exaggeration</b>. The view is 40° above the horizon. All blocks on the page turn together clockwise, one turn in 29 s, to show the terrain from all sides.<br><b>Drag</b> a block with the mouse: drag to the side to turn all blocks, drag up or down to tilt all blocks. When you release the mouse, the blocks continue to turn. On a phone, drag to the side. Double-click to go back to the start view. If &quot;reduce motion&quot; is on in your device, the blocks do not turn automatically. Devices without 3D show still images with the same symbols.<br><b>Symbols</b>: blue ball = spring; black line = 50 m permanent protection area (APP); white ▲ = highest point of the circle; black ▼ = lowest point; thin dark lines = contour lines every 5 m; white arrow = average downhill direction in the 100 m circle (it is not the exact water path); white outline = areas that changed class since the previous year.<br><b>Terrain</b>: Copernicus DEM GLO-30 (30 m). This is a surface model. It includes tree tops and roofs. It does not show small channels.<br>Areas and percentages come from the rasters, not from the blocks.",
-    regua: "<b>Elevation ruler</b> of the spring: white ▲ = highest point and black ▼ = lowest point of the 100 m circle (the same symbols as in the blocks). The blue dot shows the elevation of the spring. The number at the right of the bracket is the <b>difference</b> between the highest and the lowest point: the height change of the terrain in the circle.<br>The ruler uses <b>3.75 times</b> the vertical scale of the blocks, to make the difference easy to see. The blocks have no exaggeration. When you tilt the blocks, the ruler changes with them.<br>Source: Copernicus DEM GLO-30, elevations in meters (EGM2008). The error of one elevation can be up to 4 m. The difference between two near points is more accurate.",
+    imagens: "<b>3D blocks</b>: land use and land cover (MapBiomas 10 m, beta collection) in the 100 m circle around the spring, on the terrain, <b>without vertical exaggeration</b>. At the start, the blocks do not move and you see them from the front: from above, with north at the top, as a map.<br><b>Buttons above the sequence</b> (they apply to all tabs): <b>Turn with the mouse</b>: drag a block to the side to turn it, or up or down to tilt it. All blocks move together. Double-click to go back to the front view. On a phone, drag to the side. <b>Turn automatically</b>: all blocks turn together clockwise, at their current angle, one turn in 29 s. Devices without 3D show still images with the same symbols.<br><b>Symbols</b>: blue ball = spring; black line = 50 m permanent protection area (APP); white ▲ = highest point of the circle; black ▼ = lowest point; dark lines = contour lines every 5 m; white arrow = average downhill direction in the 100 m circle (it is not the exact water path); white outline = areas that changed class since the previous year.<br><b>Terrain</b>: Copernicus DEM GLO-30 (30 m). This is a surface model. It includes tree tops and roofs. It does not show small channels.<br>Areas and percentages come from the rasters, not from the blocks.",
+    regua: "<b>Elevation ruler</b> of the spring: white ▲ = highest point and black ▼ = lowest point of the 100 m circle (the same symbols as in the blocks). The blue ball shows the elevation of the spring. The number at the right of the bracket is the difference between the highest and the lowest point: the height change of the terrain around the spring.<br><b>Why it is useful</b>: you can compare the terrain of the springs (the scale is the same for all springs), and you can see where the spring is in the height change. Usually, the spring is in the lower half. If a spring is near the highest point, its position can be wrong. Then, use the balloon “Report an error”.<br>Source: Copernicus DEM GLO-30, elevations in meters (EGM2008). The error of one elevation can be up to 4 m. The difference between two near points is more accurate.",
+    modos3d: "<b>Turn with the mouse</b>: when it is on, drag a block and all blocks move together. Drag to the side to turn them, or up or down to tilt them. Double-click to go back to the front view. On a phone, drag to the side (up and down moves the page). <b>Turn automatically</b>: when it is on, all blocks turn together clockwise, at their current angle. The two buttons apply to all tabs. When they are off, the blocks do not move and the page is faster.",
+    inclinacao: "<b>Terrain slope at the spring</b>: the angle of the terrain at the spring point. We calculate it from the elevation difference 10 m on each side. 0° is flat. 10° is approximately 18% slope. 45° is 100%. The drawing shows the real angle, without exaggeration.<br>Source: Copernicus DEM GLO-30 (30 m), resampled to 5 m. The 30 m model makes the terrain smoother: it does not show small banks and gullies. The white arrow in the blocks shows the downhill direction.",
     coordenadas: "<b>Latitude and longitude</b> in decimal degrees (SIRGAS 2000; you can use them in a GPS or in web maps). They come from the X/Y coordinates in the table (UTM zone 23 south, EPSG:31983).<br>The two links open the point in OpenStreetMap (in a new window) or in the Observatory map (Map tab), with the data of this spring.<br>The spring elevation comes from Copernicus DEM GLO-30.",
     classes: "<b>Classes in 2023</b> in the 50 m circle of the spring (7,854 m²): area of each MapBiomas 10 m class and its percentage of the circle. The predominant class has the largest area.<br>Calculated with the same rasters as the images (table 0001, corrected on 27 Dec 2026).",
     zona: "<b>Zone and subzone</b> of the Campinas APA zoning where the spring is (APA management plan).",
@@ -610,8 +641,10 @@ const INFO = {
     propriedadeBusca: "Type the <b>property number</b> (the same as on the map) or the <b>CAR code</b> (all or part of it). Type \"sem car\" to see the springs that are not in a CAR property.",
   },
   es: {
-    imagens: "<b>Bloques 3D</b>: uso y cobertura de la tierra (MapBiomas 10 m, colección beta) en el círculo de 100 m alrededor de la naciente, sobre el relieve, <b>sin exageración vertical</b>. Vista a 40° sobre el horizonte. Todos los bloques de la página giran juntos en sentido horario, una vuelta cada 29 s, para mostrar el relieve desde todos los lados.<br><b>Arrastre</b> cualquier bloque con el mouse: hacia los lados gira, hacia arriba y abajo inclina, todos juntos; al soltar, el giro continúa. En el celular, arrastre hacia los lados. Doble clic vuelve a la vista inicial. Con &quot;reducir movimiento&quot; activado en el dispositivo, los bloques no giran solos. En dispositivos sin 3D aparecen las imágenes fijas, con los mismos símbolos.<br><b>Símbolos</b>: bolita azul = naciente; línea negra = APP de 50 m; ▲ blanco = punto más alto del círculo; ▼ negro = punto más bajo; líneas finas oscuras = curvas de nivel cada 5 m; flecha blanca = hacia dónde baja el terreno, en promedio, en el círculo de 100 m (no es el camino exacto del agua); contorno blanco = áreas que cambiaron de clase desde el año anterior.<br><b>Relieve</b>: Copernicus DEM GLO-30 (30 m). Es un modelo de superficie: incluye copas y techos y no muestra canales pequeños.<br>Las áreas y porcentajes vienen de los rásters, no de los bloques.",
-    regua: "<b>Regla de altitudes</b> de la naciente: ▲ blanco = punto más alto y ▼ negro = punto más bajo del círculo de 100 m (los mismos símbolos de los bloques), y el punto azul a la altura de la naciente. El número a la derecha de la llave es la <b>diferencia</b> entre el punto más alto y el más bajo: el desnivel del terreno en el círculo.<br>La regla usa <b>3,75 veces</b> la escala vertical de los bloques, para que la diferencia se vea; los bloques no tienen exageración. Al inclinar los bloques, la regla los acompaña.<br>Fuente: Copernicus DEM GLO-30, altitudes en metros (EGM2008). El error de cada altitud puede llegar a 4 m; la diferencia entre dos puntos cercanos es más confiable.",
+    imagens: "<b>Bloques 3D</b>: uso y cobertura de la tierra (MapBiomas 10 m, colección beta) en el círculo de 100 m alrededor de la naciente, sobre el relieve, <b>sin exageración vertical</b>. Abren quietos y de frente: vistos desde arriba, con el norte hacia arriba, como un mapa.<br><b>Botones sobre la secuencia</b> (valen para todas las pestañas): <b>Girar con el mouse</b>: arrastre cualquier bloque hacia los lados para girar y hacia arriba o abajo para inclinar; todos se mueven juntos; doble clic vuelve de frente; en el celular, arrastre hacia los lados. <b>Girar solo</b>: todos giran juntos en sentido horario, en el ángulo en que están, una vuelta cada 29 s. En dispositivos sin 3D aparecen imágenes fijas, con los mismos símbolos.<br><b>Símbolos</b>: bolita azul = naciente; línea negra = APP de 50 m; ▲ blanco = punto más alto del círculo; ▼ negro = punto más bajo; líneas oscuras = curvas de nivel cada 5 m; flecha blanca = hacia dónde baja el terreno, en promedio, en el círculo de 100 m (no es el camino exacto del agua); contorno blanco = áreas que cambiaron de clase desde el año anterior.<br><b>Relieve</b>: Copernicus DEM GLO-30 (30 m). Es un modelo de superficie: incluye copas y techos y no muestra canales pequeños.<br>Las áreas y porcentajes vienen de los rásters, no de los bloques.",
+    regua: "<b>Regla de altitudes</b> de la naciente: ▲ blanco = punto más alto y ▼ negro = punto más bajo del círculo de 100 m (los mismos símbolos de los bloques), y la bolita azul a la altura de la naciente. El número a la derecha de la llave es la diferencia entre el punto más alto y el más bajo: el desnivel del terreno alrededor.<br><b>Para qué sirve</b>: comparar el relieve de las nacientes (la escala es la misma en todas) y ver dónde queda la naciente en el desnivel. En general, la naciente queda en la mitad de abajo; una naciente cerca del punto más alto puede tener la posición equivocada. En ese caso, use el globo “Sugerir corrección”.<br>Fuente: Copernicus DEM GLO-30, altitudes en metros (EGM2008). El error de cada altitud puede llegar a 4 m; la diferencia entre dos puntos cercanos es más confiable.",
+    modos3d: "<b>Girar con el mouse</b>: activado, usted arrastra cualquier bloque y todos se mueven juntos: hacia los lados giran, hacia arriba o abajo se inclinan. Doble clic vuelve a la vista de frente. En el celular, arrastre hacia los lados (hacia arriba y abajo la página se desplaza). <b>Girar solo</b>: activado, todos los bloques giran juntos en sentido horario, en el ángulo en que están. Los dos botones valen para todas las pestañas; desactivados, los bloques quedan quietos y la página es más liviana.",
+    inclinacao: "<b>Inclinación del terreno en la naciente</b>: el ángulo del terreno en el punto de la naciente, calculado por la diferencia de altitud 10 m hacia cada lado. 0° es plano; 10° equivale a cerca de 18% de pendiente; 45° sería 100%. El dibujo muestra el ángulo real, sin exageración.<br>Fuente: Copernicus DEM GLO-30 (30 m), remuestreado a 5 m. El modelo de 30 m suaviza el terreno: barrancos y quebradas pequeñas no aparecen. La flecha blanca en los bloques muestra hacia dónde baja el terreno.",
     coordenadas: "<b>Latitud y longitud</b> en grados decimales (SIRGAS 2000, compatibles con GPS y mapas en internet), convertidas de las coordenadas X/Y de la planilla (UTM zona 23 sur, EPSG:31983).<br>Los dos enlaces abren el punto en OpenStreetMap (en otra ventana) o en el mapa del Observatorio (pestaña Mapa), ya con los datos de esta naciente.<br>La altitud de la naciente viene del Copernicus DEM GLO-30.",
     classes: "<b>Clases en 2023</b> en el círculo de 50 m de la naciente (7.854 m²): área de cada clase del MapBiomas 10 m y el porcentaje del círculo. La clase predominante es la de mayor área.<br>Calculado con los mismos rásters de las imágenes (planilla 0001 corregida el 27/12/2026).",
     zona: "<b>Zona y subzona</b> de la zonificación de la APA de Campinas donde está la naciente (Plan de Manejo de la APA).",

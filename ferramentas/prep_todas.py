@@ -44,14 +44,16 @@ def uma(i):
     dx, dy = -float(gxz[m].mean()), -float(gyz[m].mean())
     faixa = np.floor(zi / V.EQUID); lin = np.zeros_like(dentro)
     for ax in (0, 1): lin |= faixa != np.roll(faixa, 1, axis=ax)
+    lin = lin | np.roll(lin, 1, axis=0) | np.roll(lin, 1, axis=1)          # curvas de 5 m com 2 px (dobro, v.1.2.13)
     lin &= dentro
     app = np.abs(r - 50) < .6
     seta = borda = np.zeros_like(dentro)
     nrm = np.hypot(dx, dy)
     if nrm > 1e-6:
         ux, uy = dx / nrm, dy / nrm; al = gx * ux + gy * uy; tr = gx * -uy + gy * ux
-        seta = ((al >= 2.6) & (al <= 30) & (np.abs(tr) <= 1.1)) | ((al >= 30) & (al <= 40) & (np.abs(tr) <= (40 - al) * .55))
-        borda = V.engorda(seta, 1) & ~seta
+        # seta 25% mais grossa que na v.1.2.12 (haste 1,1 -> 1,375 m de meia largura; ponta .55 -> .6875)
+        seta = ((al >= 2.6) & (al <= 30) & (np.abs(tr) <= 1.375)) | ((al >= 30) & (al <= 40) & (np.abs(tr) <= (40 - al) * .6875))
+        borda = V.engorda(seta, 2) & ~seta                                # borda preta de 2 px, para a seta não sumir nos tons claros
     fora = r > 99.4                                                     # fora do círculo: repete a cor da borda
     fi = np.clip(np.rint((100 - gy[fora] * 99.4 / r[fora]) / 200 * (N - 1)), 0, N - 1).astype(int)
     fj = np.clip(np.rint((gx[fora] * 99.4 / r[fora] + 100) / 200 * (N - 1)), 0, N - 1).astype(int)
@@ -64,7 +66,7 @@ def uma(i):
         c[app] = .05
         if q_ant is not None:
             mud = (np.abs(q[..., :3].astype(np.int16) - q_ant[..., :3].astype(np.int16)).sum(-1) > 24) & dentro
-            if mud.any(): c[V.engorda(mud, 1) & ~mud & dentro] = 1
+            if mud.any(): c[V.engorda(mud, 2) & ~mud & dentro] = 1          # contorno branco com 2 px (dobro, v.1.2.13)
         c[borda & dentro] = .05; c[seta & dentro] = 1
         c[fora] = c[fi, fj]
         q_ant = q

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mapa — Observatório das Nascentes v.1.2.12</title>
+  <title>Mapa — Observatório das Nascentes v.1.2.13</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; }
@@ -34,7 +34,15 @@
     .anos figure { margin: 0; min-width: 0; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; }
     .anos figcaption { text-align: center; color: #245269; background: #f3f8fb; border-bottom: 1px solid #ddd; font-size: 10px; font-weight: bold; padding: 1px 0; }
     .anos img, .anos canvas { display: block; width: 100%; height: auto; }
-    .anos canvas { aspect-ratio: 101 / 110; cursor: grab; touch-action: pan-y; }
+    .anos canvas { aspect-ratio: 101 / 112; }
+    html.modo-arraste-3d .anos canvas { cursor: grab; touch-action: pan-y; }
+    .controles-3d { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+    .botao-3d { min-height: 34px; padding: 4px 10px; border: 1px solid #9cc7ea; border-radius: 17px; background: #fff; color: #1565c0; font: 13px system-ui, sans-serif; cursor: pointer; }
+    .botao-3d[aria-pressed=true] { background: #1e88e5; border-color: #1e88e5; color: #fff; }
+    .link-corrigir { min-height: 38px; margin: 4px 0; padding: 6px 10px; border: 1px dashed #d97706; border-radius: 8px; background: #fff8eb; color: #8a4b00; font: 13px system-ui, sans-serif; cursor: pointer; text-align: left; }
+    html[data-tema="escuro"] .botao-3d { background: #1d242b; border-color: #3d5a75; color: #9fd0f5; }
+    html[data-tema="escuro"] .botao-3d[aria-pressed=true] { background: #1e88e5; color: #fff; }
+    html[data-tema="escuro"] .link-corrigir { background: #2a2012; border-color: #b77418; color: #f5c27a; }
     html.arrastando-3d, html.arrastando-3d * { cursor: grabbing !important; user-select: none; }
     @media (max-width: 760px) {
       .consulta-panel { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 48vh; }
@@ -87,9 +95,9 @@
         elevation: 'Altitude:', elevationText: 'nascente {z} m · mais alto {a} m · mais baixo {b} m (círculo de 100 m)', zoning: 'APA / zoneamento', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propriedade/CAR', linked: 'Propriedades associadas:', carCode: 'CAR', area: 'Área no CAR', status: 'Situação', condition: 'Condição', noCar: 'fora de imóveis do CAR',
         classes: 'MapBiomas no círculo de 50 m (2023)', predominant: 'Classe predominante:', code: 'Cód.', class: 'Classe', areaCol: 'Área', none: 'Sem classes informadas.',
-        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D girando juntos no sentido horário (arraste para girar ou inclinar; clique duplo volta ao início): classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
+        history: 'Uso e cobertura de 2016 a 2023', historyNote: 'Blocos 3D (abrem de frente; com os botões, giram com o mouse ou sozinhos, todos juntos): classes do MapBiomas 10 m sobre o relevo do Copernicus GLO-30, sem exagero. Linha preta: APP de 50 m. Bolinha azul: nascente. ▲ branco: ponto mais alto; ▼ preto: mais baixo; seta branca: sentido do declive; contorno branco: o que mudou desde o ano anterior; curvas de 5 m.',
         notLinked: 'Nenhum registro da planilha foi associado a esta nascente.', carPopup: 'Propriedade {n}', carArea: 'Área declarada: {a} ha',
-        springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
+        turnMouse: 'Girar com o mouse', turnAuto: 'Girar sozinho', question: '⚑ Esta nascente não existe ou está em outro lugar? Avise-nos', springPopup: 'Nascente {n}', moreInPanel: 'Mais dados no painel ao lado.', springNoData: 'Nascente do município (fora da APA)',
         situacao: { AT: 'Ativo', PE: 'Pendente', CA: 'Cancelado' },
       },
       en: {
@@ -101,9 +109,9 @@
         elevation: 'Elevation:', elevationText: 'spring {z} m · highest {a} m · lowest {b} m (100 m circle)', zoning: 'APA / zoning', zone: 'Zone:', subzone: 'Subzone:', acronym: 'Code:',
         property: 'Property/CAR', linked: 'Linked properties:', carCode: 'CAR', area: 'Area in the CAR', status: 'Status', condition: 'Condition', noCar: 'not in a CAR property',
         classes: 'MapBiomas in the 50 m circle (2023)', predominant: 'Predominant class:', code: 'Code', class: 'Class', areaCol: 'Area', none: 'No classes.',
-        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks that turn together clockwise (drag to turn or tilt them; double-click to go back to the start view): MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
+        history: 'Land use and land cover from 2016 to 2023', historyNote: '3D blocks (they open in the front view; use the buttons to turn all of them with the mouse or automatically): MapBiomas 10 m classes on the Copernicus GLO-30 terrain, without exaggeration. Black line: 50 m APP. Blue ball: spring. White ▲: highest point; black ▼: lowest point; white arrow: downhill direction; white outline: changes since the previous year; 5 m contour lines.',
         notLinked: 'No table row is linked to this spring.', carPopup: 'Property {n}', carArea: 'Declared area: {a} ha',
-        springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
+        turnMouse: 'Turn with the mouse', turnAuto: 'Turn automatically', question: '⚑ Is this spring not here, or at a different location? Tell us', springPopup: 'Spring {n}', moreInPanel: 'More data in the side panel.', springNoData: 'Spring in the municipality (outside the APA)',
         situacao: { AT: 'Active', PE: 'Pending', CA: 'Cancelled' },
       },
       es: {
@@ -115,9 +123,9 @@
         elevation: 'Altitud:', elevationText: 'naciente {z} m · más alto {a} m · más bajo {b} m (círculo de 100 m)', zoning: 'APA / zonificación', zone: 'Zona:', subzone: 'Subzona:', acronym: 'Sigla:',
         property: 'Propiedad/CAR', linked: 'Propiedades asociadas:', carCode: 'CAR', area: 'Área en el CAR', status: 'Situación', condition: 'Condición', noCar: 'fuera de inmuebles del CAR',
         classes: 'MapBiomas en el círculo de 50 m (2023)', predominant: 'Clase predominante:', code: 'Cód.', class: 'Clase', areaCol: 'Área', none: 'Sin clases informadas.',
-        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D que giran juntos en sentido horario (arrastre para girar o inclinar; doble clic vuelve al inicio): clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
+        history: 'Uso y cobertura de 2016 a 2023', historyNote: 'Bloques 3D (abren de frente; con los botones, giran con el mouse o solos, todos juntos): clases del MapBiomas 10 m sobre el relieve del Copernicus GLO-30, sin exageración. Línea negra: APP de 50 m. Bolita azul: naciente. ▲ blanco: punto más alto; ▼ negro: más bajo; flecha blanca: sentido de la pendiente; contorno blanco: lo que cambió desde el año anterior; curvas de 5 m.',
         notLinked: 'Ningún registro de la planilla se asoció a esta naciente.', carPopup: 'Propiedad {n}', carArea: 'Área declarada: {a} ha',
-        springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
+        turnMouse: 'Girar con el mouse', turnAuto: 'Girar solo', question: '⚑ ¿Esta naciente no existe o está en otro lugar? Avísenos', springPopup: 'Naciente {n}', moreInPanel: 'Más datos en el panel lateral.', springNoData: 'Naciente del municipio (fuera de la APA)',
         situacao: { AT: 'Activo', PE: 'Pendiente', CA: 'Cancelado' },
       },
     };
@@ -167,8 +175,25 @@
       const quadro = (ano) => tem3d && window.OBS_3D !== false
         ? `<canvas class="c3d" data-nascente="${Number(idNascente)}" data-ano="${ano}" data-img="${imagem(idNascente, ano)}" width="1" height="1" role="img" aria-label="${rotulo(ano)}"></canvas>`
         : `<img loading="lazy" src="${imagem(idNascente, ano)}" alt="${rotulo(ano)}">`;
-      return `<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}</figcaption>${quadro(ano)}</figure>`).join('')}</div>`;
+      // os dois botões valem também para o app (o motor 3D repassa para a página de cima)
+      const modo = (window.Relevo3D && window.Relevo3D.modo) || {};
+      const botoes = tem3d && window.OBS_3D !== false
+        ? `<div class="controles-3d"><button type="button" class="botao-3d" data-modo3d="arraste" aria-pressed="${!!modo.arraste}">${m('turnMouse')}</button><button type="button" class="botao-3d" data-modo3d="giro" aria-pressed="${!!modo.giro}">${m('turnAuto')}</button></div>`
+        : '';
+      return `${botoes}<div class="anos">${anos.map((ano) => `<figure><figcaption>${ano}</figcaption>${quadro(ano)}</figure>`).join('')}</div>`;
     }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-modo3d]');
+      if (b && window.Relevo3D) { const k = b.dataset.modo3d; window.Relevo3D.definir({ [k]: !window.Relevo3D.modo[k] }); return; }
+      const c = e.target.closest('[data-corrigir-mapa]');
+      if (c) {
+        try { window.parent.OBS_abrirCorrecao({ tipo: 'existencia', nascente: c.dataset.corrigirMapa }); } catch (erro) { /* mapa aberto fora do app */ }
+      }
+    });
+    document.addEventListener('obs-3d-modo', (e) => {
+      document.querySelectorAll('[data-modo3d]').forEach((b) => b.setAttribute('aria-pressed', String(!!e.detail[b.dataset.modo3d])));
+    });
+    const podeCorrigir = (() => { try { return window.parent !== window && typeof window.parent.OBS_abrirCorrecao === 'function'; } catch (e) { return false; } })();
     function linhaCoordenadas(idNascente) {
       const c = coordenadas[String(idNascente)];
       if (!c) return '';
@@ -196,6 +221,7 @@
         <h3>${m('panelTitle')}</h3>
         <p><strong>${m('spring')}</strong> ${escapeHtml(consulta.id_planilha)}</p>
         ${linhaCoordenadas(consulta.id_planilha)}
+        ${podeCorrigir ? `<button type="button" class="link-corrigir" data-corrigir-mapa="${Number(consulta.id_planilha)}">${m('question')}</button>` : ''}
         <p class="muted"><strong>${m('source')}</strong> ${m('sourceText')}</p>
         <h4>${m('zoning')}</h4>
         <p><strong>${m('zone')}</strong> ${escapeHtml(consulta.tx_zona || '—')}</p>

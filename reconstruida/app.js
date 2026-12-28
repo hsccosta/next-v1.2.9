@@ -31,7 +31,7 @@ const PX_POR_M_ORIGINAL = Math.cos((55 * Math.PI) / 180) / 0.25;
 /* v.1.2.12: as séries usam blocos 3D girando (relevo3d.js). As imagens paradas ficam só como reserva,
    para aparelhos sem WebGL ou se o 3D não carregar. */
 const MEIA_LARGURA_3D = 101; // metros da metade da largura de cada quadro 3D (o mesmo valor de relevo3d.js)
-const ELEVACAO_3D = (40 * Math.PI) / 180; // vista inicial dos blocos 3D, 40° acima do horizonte (relevo3d.js)
+const ELEVACAO_REGUA = (40 * Math.PI) / 180; // escala fixa da régua: a dos blocos vistos 40° acima do horizonte
 const TEM_WEBGL = (() => {
   try {
     const c = document.createElement("canvas");
@@ -280,11 +280,26 @@ function imagemDaNascente(idNascente, ano) {
   return `${BASE}/${PASTA_IMAGENS}/${ano}/${String(Number(idNascente)).padStart(4, "0")}.webp`;
 }
 
-/* Proporção do quadro 3D: a altura depende do desnível (mesma conta de relevo3d.js). */
-function proporcao3d(dado) {
-  if (!dado) return "";
-  const el = ELEVACAO_3D, hh = 100 * Math.sin(el) + ((dado.alto - dado.baixo + 14) / 2) * Math.cos(el) + 12;
-  return ` style="aspect-ratio:${MEIA_LARGURA_3D} / ${hh.toFixed(2)}"`;
+/* Todos os quadros 3D têm a mesma proporção (101 x 112, a da vista de frente); quem define é o CSS. */
+const proporcao3d = () => "";
+
+/* ---- Botões do 3D, acima de cada sequência (valem para todas as abas) ---- */
+const modo3d = () => (window.Relevo3D ? window.Relevo3D.modo : Object.assign({ arraste: false, giro: false }, window.OBS_3D_MODO || {}));
+function controles3d() {
+  if (!usar3d()) return "";
+  const m = modo3d();
+  const botao = (chave, rotulo) => `<button type="button" class="botao-3d" data-modo3d="${chave}" aria-pressed="${!!m[chave]}">${esc(rotulo)}</button>`;
+  return `<div class="controles-3d" role="group" aria-label="${esc(t("view3d"))}">${botao("arraste", t("turnMouse"))}${botao("giro", t("turnAuto"))}${info("modos3d")}<span class="dica-arraste">${esc(t("dragHint"))}</span></div>`;
+}
+function marcarBotoes3d(m) {
+  document.querySelectorAll("[data-modo3d]").forEach((b) => b.setAttribute("aria-pressed", String(!!m[b.dataset.modo3d])));
+}
+
+/* Ângulo da inclinação do terreno na nascente, desenhado de verdade (sem exagero). */
+function anguloSvg(graus) {
+  const L = 46, r = 18, a = (graus * Math.PI) / 180, x0 = 4, y0 = 30;
+  const x1 = x0 + L * Math.cos(a), y1 = y0 - L * Math.sin(a), xa = x0 + r * Math.cos(a), ya = y0 - r * Math.sin(a);
+  return `<svg class="angulo-svg" width="96" height="36" viewBox="0 0 96 36" role="img" aria-label="${esc(t("slopeAria", { g: num(graus, 1) }))}"><path d="M${x0},${y0}H${x0 + L + 4}" class="angulo-base"/><path d="M${x0},${y0}L${x1.toFixed(1)},${y1.toFixed(1)}" class="angulo-lado"/><path d="M${x0 + r},${y0}A${r},${r} 0 0 0 ${xa.toFixed(1)},${ya.toFixed(1)}" class="angulo-arco"/><text x="${x0 + L + 8}" y="${y0 - 3}" class="regua-texto">${esc(num(graus, 0))}°</text></svg>`;
 }
 
 /* Um ano de uma nascente: bloco 3D girando ou, sem 3D, a imagem parada. */
@@ -300,10 +315,11 @@ function quadroDoAno(idNascente, ano, dado) {
 function serieDeAnos(idNascente, coordenadas, compacta = true) {
   const dado = coordenadas && coordenadas.nascentes ? coordenadas.nascentes[String(Number(idNascente))] : null;
   const figuras = ANOS_SERIE.map((ano) => `<figure class="lulc-strip-cell"><figcaption>${ano}</figcaption>${quadroDoAno(idNascente, ano, dado)}</figure>`).join("");
+  const inclinacao = dado && dado.inclinacao != null ? `<div class="regua-inclinacao">${anguloSvg(dado.inclinacao)}${info("inclinacao")}</div>` : "";
   const regua = dado
-    ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg></div>`
+    ? `<div class="regua" data-alto="${dado.alto}" data-baixo="${dado.baixo}" data-nascente="${dado.nascente}"><div class="regua-topo">${info("regua")}</div><svg class="regua-svg" aria-hidden="true"></svg>${inclinacao}</div>`
     : "";
-  return `<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
+  return `${controles3d()}<div class="serie"><div class="${compacta ? "lulc-symmetric-strip compact" : "lulc-symmetric-strip"}">${figuras}</div>${regua}</div>`;
 }
 
 function linhaDaSerie(idNascente, coordenadas, rotulo) {
@@ -319,15 +335,13 @@ function desenharReguas(raiz, forcar = false) {
     const quadro = regua.parentElement.querySelector(".lulc-strip-cell canvas, .lulc-strip-cell img");
     const largura = quadro && quadro.clientWidth ? quadro.clientWidth : 90;
     const em3d = quadro && quadro.tagName === "CANVAS";
-    const motor = em3d && window.Relevo3D ? window.Relevo3D : null;
-    const chave = `${largura}${em3d ? `c${motor ? motor.elevacaoGraus.toFixed(1) : ""}` : "i"}`; // muda com a inclinação
+    const chave = `${largura}${em3d ? "c" : "i"}`;
     if (!forcar && regua.dataset.largura === chave) continue;
     regua.dataset.largura = chave;
-    const rel = Number(regua.dataset.alto) - Number(regua.dataset.baixo);
-    // px por metro: 3,75 vezes a escala vertical do quadro ao lado. No 3D, o giro não muda essa escala;
-    // a inclinação muda, e a régua acompanha (evento obs-3d-angulo).
+    // px por metro: escala fixa, igual para todas as nascentes (3,75 vezes a escala vertical dos blocos vistos a 40°);
+    // não muda quando os blocos giram ou inclinam, para dar para comparar o desnível de uma nascente com o de outra
     const k = em3d
-      ? FATOR_REGUA * (motor ? motor.escalaVertical(rel, largura) : Math.cos(ELEVACAO_3D) * (largura / (2 * MEIA_LARGURA_3D)))
+      ? FATOR_REGUA * Math.cos(ELEVACAO_REGUA) * (largura / (2 * MEIA_LARGURA_3D))
       : FATOR_REGUA * PX_POR_M_ORIGINAL * (largura / 801);
     const alto = Number(regua.dataset.alto), baixo = Number(regua.dataset.baixo), nasc = Number(regua.dataset.nascente);
     const topo = 10, x = 12, W = 116, xd = 70; // xd: chave da diferença, à direita dos números
@@ -410,7 +424,12 @@ function painelNascente(idNascente, dados, coordenadas) {
   const linhaCoord = dado
     ? `<p><strong>${esc(t("coords"))}</strong> ${dado.lat.toFixed(6)}, ${dado.lon.toFixed(6)} · <a href="${linkMapa(dado.lat, dado.lon)}" target="_blank" rel="noopener">${esc(t("openOsm"))}</a> · <a href="#Mapa" data-ver-no-mapa="${esc(Number(idNascente))}">${esc(t("openOurMap"))}</a> ${info("coordenadas")}</p><p><strong>${esc(t("altitudes"))}</strong> ${esc(t("altitudesText", { z: dado.nascente, a: dado.alto, b: dado.baixo }))}</p>`
     : "";
-  return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
+  const linhaIncl =
+    dado && dado.inclinacao != null
+      ? `<p><strong>${esc(t("slope"))}</strong> ${esc(t("slopeText", { g: num(dado.inclinacao, 1), p: num(dado.inclinacao_pct, 0), d: (t("dirNames") || {})[dado.desce_para] || dado.desce_para }))} ${info("inclinacao")}</p>`
+      : "";
+  const linhaCorrigir = `<p><button type="button" class="link-corrigir" data-corrigir="existencia" data-nascente="${esc(Number(idNascente))}">⚑ ${esc(f("corr").perguntaNascente)}</button></p>`;
+  return `<div class="appendix-report-panel spring-history-card"><h3>${esc(t("seriesTitle"))} ${info("imagens")}</h3>${linhaDaSerie(idNascente, coordenadas)}<div class="appendix-detail-box"><p><strong>${esc(t("springLabel"))}</strong> ${esc(primeiro.id_planilha)}</p>${linhaCoord}${linhaIncl}${linhaCorrigir}<p><strong>${esc(t("properties"))}</strong> ${esc(propriedades)} ${info("propriedade")}</p><p><strong>${esc(t("zone"))}</strong> ${esc(primeiro.tx_zona || "—")} / ${esc(primeiro.tx_subzona || "—")} ${info("zona")}</p><p><strong>${esc(t("predominant"))}</strong> ${textoClasse(primeiro.classe_predominante)}</p></div><div class="mini-table search-result-table appendix-mini-table"><div class="head">${esc(t("classIn2023"))}</div><div class="head">${esc(t("shareOf50"))} ${info("classes")}</div>${linhasClasses}</div></div>`;
 }
 
 /* Painel principal da busca por propriedade. */
@@ -516,35 +535,49 @@ function abaClassePredominante() {
     const classes = agruparPorClasse(dados);
     const rotulo = (c) => `${c.codigo} — ${nomeClasse(c.codigo)} (${c.items.length})`;
     raiz.className = "grid appendix-grid";
-    raiz.innerHTML = `<aside class="side appendix-side"><label for="campo-classe">${esc(t("byClass"))} ${info("classe")}</label><select id="campo-classe">${classes.map((c) => `<option value="${esc(c.key)}">${esc(rotulo(c))}</option>`).join("")}</select><div class="class-ranking-list compact-ranking"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><h3>${esc(t("springsWithClass"))} ${info("imagens")}</h3><strong class="titulo-lista"></strong></div><div class="appendix-record-list"></div></main>`;
+    raiz.innerHTML = `<aside class="side appendix-side"><label for="campo-classe">${esc(t("byClass"))} ${info("classe")}</label><select id="campo-classe">${classes.map((c) => `<option value="${esc(c.key)}">${esc(rotulo(c))}</option>`).join("")}</select><div class="class-ranking-list compact-ranking"></div><hr>${legendaClasses()}</aside><main class="main appendix-main"><div class="appendix-list-heading"><h3>${esc(t("springsWithClass"))} ${info("imagens")}</h3><strong class="titulo-lista"></strong></div><div class="appendix-record-list"></div><button type="button" class="mostrar-mais" hidden></button></main>`;
     const seletor = raiz.querySelector("select");
     const ranking = raiz.querySelector(".class-ranking-list");
     const tituloLista = raiz.querySelector(".titulo-lista");
     const listaRegistros = raiz.querySelector(".appendix-record-list");
+    const botaoMais = raiz.querySelector(".mostrar-mais");
+    const PAGINA = 20; // fichas por vez: a lista inteira (até 1.033 nascentes) deixava a aba pesada
+    let itens = [], atual = null, mostradas = 0;
+    const ficha = (r, i) => {
+      const cp = r.classe_predominante;
+      const texto = [
+        `${i + 1}. ${t("cardSpring", { id: r.id_planilha })}`,
+        t("cardProperty", { p: Number(r.id_car) === 0 ? t("noCar") : r.id_car }),
+        t("cardCar", { c: r.cod_imovel || "sem car" }),
+        t("cardClass", { c: `${atual.codigo} — ${nomeClasse(atual.codigo)}`, p: pct(r.selectedClassPercent) }),
+        t("cardPred", { c: cp ? `${cp.codigo} — ${nomeClasse(cp.codigo, cp.classe)}` : t("noPred"), p: cp ? pct(cp.percentual) : "—" }),
+      ].join("\n");
+      return `<article class="appendix-text-card lulc-record-card"><pre>${esc(texto)}</pre>${linhaDaSerie(r.id_planilha, coordenadas)}</article>`;
+    };
+    function mostrarMais() {
+      const fatia = itens.slice(mostradas, mostradas + PAGINA);
+      listaRegistros.insertAdjacentHTML("beforeend", fatia.map((r, k) => ficha(r, mostradas + k)).join(""));
+      mostradas += fatia.length;
+      const faltam = itens.length - mostradas;
+      botaoMais.hidden = faltam <= 0;
+      botaoMais.textContent = t("showMore", { n: Math.min(PAGINA, faltam), r: faltam });
+      prepararReguas(listaRegistros);
+    }
+    botaoMais.addEventListener("click", mostrarMais);
 
     function atualizar() {
-      const atual = classes.find((c) => c.key === estado.campos.classe) || classes[0];
+      atual = classes.find((c) => c.key === estado.campos.classe) || classes[0];
       seletor.value = atual.key;
       ranking.innerHTML = classes
         .slice(0, 9)
         .map((c, i) => `<button class="${c.key === atual.key ? "rank-button active" : "rank-button"}" data-chave="${esc(c.key)}">${esc(`${i + 1}. ${rotulo(c)}`)}</button>`)
         .join("");
-      const itens = atual.items.slice().sort((a, b) => b.selectedClassPercent - a.selectedClassPercent || Number(a.id_planilha) - Number(b.id_planilha));
+      itens = atual.items.slice().sort((a, b) => b.selectedClassPercent - a.selectedClassPercent || Number(a.id_planilha) - Number(b.id_planilha));
       tituloLista.textContent = t("classListTitle", { c: `${atual.codigo} — ${nomeClasse(atual.codigo)}`, n: itens.length });
-      listaRegistros.innerHTML = itens
-        .map((r, i) => {
-          const cp = r.classe_predominante;
-          const ficha = [
-            `${i + 1}. ${t("cardSpring", { id: r.id_planilha })}`,
-            t("cardProperty", { p: Number(r.id_car) === 0 ? t("noCar") : r.id_car }),
-            t("cardCar", { c: r.cod_imovel || "sem car" }),
-            t("cardClass", { c: `${atual.codigo} — ${nomeClasse(atual.codigo)}`, p: pct(r.selectedClassPercent) }),
-            t("cardPred", { c: cp ? `${cp.codigo} — ${nomeClasse(cp.codigo, cp.classe)}` : t("noPred"), p: cp ? pct(cp.percentual) : "—" }),
-          ].join("\n");
-          return `<article class="appendix-text-card lulc-record-card"><pre>${esc(ficha)}</pre>${linhaDaSerie(r.id_planilha, coordenadas)}</article>`;
-        })
-        .join("");
-      prepararReguas(listaRegistros);
+      listaRegistros.innerHTML = "";
+      listaRegistros.scrollTop = 0;
+      mostradas = 0;
+      mostrarMais();
     }
 
     seletor.addEventListener("change", () => {
@@ -620,29 +653,336 @@ function abaMapa() {
   return raiz;
 }
 
-function abaIdentificacao() {
-  const raiz = elemento(`<div class="grid"><aside class="side"><label>${esc(t("idPropertyCar"))}</label><input type="number"><label>${esc(t("idSpring"))}</label><input type="number" value="1"><p>${esc(t("noPhoto"))}</p></aside><main class="main"><h4>${esc(t("selfDeclared"))}</h4><label>${esc(t("springName"))}</label><input><label>${esc(t("guardian"))}</label><input><label>${esc(t("supporter"))}</label><input><label>${esc(t("sendPhotos"))}</label><input type="file" multiple><button class="botao-gps">${esc(t("gps"))}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>${esc(t("latitude"))}</label><input class="campo-lat" readonly value=""></div><div><label>${esc(t("longitude"))}</label><input class="campo-lon" readonly value=""></div></div><pre class="mensagem"></pre><label>${esc(t("description"))}</label><textarea rows="3"></textarea><label>${esc(t("opportunities"))}</label><textarea rows="3"></textarea><label>${esc(t("challenges"))}</label><textarea rows="3"></textarea><button class="botao-salvar">${esc(t("saveDraft"))}</button></main></div>`);
-  const mensagem = raiz.querySelector(".mensagem");
-  const avisar = (texto) => {
-    mensagem.textContent = texto || t("draftWaiting", { v: VERSAO });
-  };
-  raiz.querySelector(".botao-gps").addEventListener("click", () => {
-    if (!navigator.geolocation) return avisar(t("gpsNo"));
-    avisar(t("gpsWait"));
-    navigator.geolocation.getCurrentPosition(
-      (posicao) => {
-        const lat = posicao.coords.latitude.toFixed(6);
-        const lon = posicao.coords.longitude.toFixed(6);
-        raiz.querySelector(".campo-lat").value = lat;
-        raiz.querySelector(".campo-lon").value = lon;
-        avisar(t("gpsOk", { lat, lon, p: Math.round(posicao.coords.accuracy) }));
-      },
-      (erro) => avisar(t("gpsErr", { e: erro.message })),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
+/* ------------------------------------------------------------------ */
+/* Formulários: ficha de campo (aba Identificação) e "Sugerir correção" */
+/* Textos em formularios.js. Sem servidor: o envio sai pelo e-mail de   */
+/* quem preenche, e uma cópia fica guardada neste aparelho.             */
+/* ------------------------------------------------------------------ */
+
+/* Textos de um grupo do formulário no idioma atual (o que faltar vem do português). */
+function f(grupo) {
+  return Object.assign({}, FORM.pt[grupo], (FORM[estado.idioma] || FORM.pt)[grupo]);
+}
+function fm(texto, valores) {
+  return String(texto).replace(/\{(\w+)\}/g, (x, k) => (valores && valores[k] !== undefined ? valores[k] : x));
+}
+const rotuloDe = (lista, valor) => (valor ? (lista.find(([v]) => v === valor) || [null, valor])[1] : "—");
+const rotulosDe = (lista, valores) => (valores && valores.length ? valores.map((v) => rotuloDe(lista, v)).join(", ") : "—");
+
+/* Termo de participação: texto que abre e fecha, e a caixa de aceite (obrigatória para enviar). */
+function blocoTermo(comNome) {
+  const tm = f("termo");
+  return `<fieldset class="termo"><details><summary>${esc(tm.ler)}</summary><div class="texto-termo">${TERMOS[estado.idioma] || TERMOS.pt}</div></details><label class="caixa"><input type="checkbox" name="aceito"> <span>${esc(tm.aceito)}</span></label>${comNome ? `<label class="caixa"><input type="checkbox" name="nomePublico"> <span>${esc(tm.nomePublico)}</span></label>` : ""}</fieldset>`;
+}
+
+function capturarGps(form) {
+  const co = f("comum"), aviso = form.querySelector(".aviso-gps");
+  if (!navigator.geolocation) { aviso.textContent = co.gpsNao; return; }
+  aviso.textContent = co.gpsEspera;
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      form.elements.lat.value = p.coords.latitude.toFixed(6);
+      form.elements.lon.value = p.coords.longitude.toFixed(6);
+      aviso.textContent = fm(co.gpsOk, { p: Math.round(p.coords.accuracy) });
+      form.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    (e) => { aviso.textContent = fm(co.gpsErro, { e: e.message }); },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+  );
+}
+
+/* Cópia local de cada envio (as últimas 50), para nada se perder se o e-mail não sair. */
+function guardarEnvio(tipo, assunto, corpo) {
+  try {
+    const lista = JSON.parse(localStorage.getItem("obs_envios") || "[]");
+    lista.push({ quando: new Date().toISOString(), tipo, assunto, corpo });
+    localStorage.setItem("obs_envios", JSON.stringify(lista.slice(-50)));
+  } catch (erro) { /* sem armazenamento: segue só com o e-mail */ }
+}
+function enviarPorEmail(tipo, assunto, corpo) {
+  guardarEnvio(tipo, assunto, corpo);
+  window.location.href = `mailto:${CONTATO_EMAIL}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo.replace(/\n/g, "\r\n"))}`;
+}
+function copiarTexto(texto) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(texto).catch(() => copiarAntigo(texto));
+  return Promise.resolve(copiarAntigo(texto));
+}
+function copiarAntigo(texto) {
+  const area = document.createElement("textarea");
+  area.value = texto;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try { document.execCommand("copy"); } catch (erro) { /* o texto continua no formulário */ }
+  area.remove();
+}
+let coordenadasCache = null;
+carregarCoordenadas().then((c) => { coordenadasCache = c; });
+
+/* ---- Balão "Sugerir correção" (em todas as abas) ---- */
+function balaoCorrecao() {
+  const c = f("corr");
+  return `<button type="button" class="balao-correcao" data-corrigir="" title="${esc(c.balaoTitulo)}" aria-label="${esc(c.balaoTitulo)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor"/><path d="M12 7v5M12 14.5v.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><span>${esc(c.balao)}</span></button>`;
+}
+
+function textoCorrecao(form) {
+  const c = f("corr"), co = f("comum"), v = (n) => ((form.elements[n] && form.elements[n].value) || "").trim();
+  const tipo = (form.querySelector("input[name=tipo]:checked") || {}).value || "";
+  const rotTipo = rotuloDe(c.tipos, tipo);
+  const n = v("nascente");
+  const atual = n && coordenadasCache && coordenadasCache.nascentes ? coordenadasCache.nascentes[String(Number(n))] : null;
+  const L = [`${c.titulo} — Observatório das Nascentes v.${VERSAO}`, "", `${c.oQue} ${rotTipo}`, `${c.nascente}: ${n || "—"}`];
+  if (atual) L.push(`${t("coords")} ${atual.lat.toFixed(6)}, ${atual.lon.toFixed(6)} (Observatório)`);
+  L.push(`${c.propriedade}: ${v("propriedade") || "—"}`);
+  if (tipo === "existencia" || tipo === "posicao") L.push(`${c.comoSabe} ${rotuloDe(c.comoSabeOpcoes, v("como"))}`);
+  if (tipo === "posicao") L.push(`${c.ondeEsta} ${v("lat") || "—"}, ${v("lon") || "—"}`);
+  const fotos = Array.from((form.elements.fotos && form.elements.fotos.files) || []).map((a) => a.name).join(", ");
+  L.push("", `${c.descricao}:`, v("descricao") || "—", "", `${c.fotos}: ${fotos || "—"}`, `${c.nome}: ${v("nome") || "—"}`, `${c.emailTel}: ${v("contato") || "—"}`, "", `${f("termo").aceito} ${co.sim}`, `${new Date().toLocaleString(LOCALE[estado.idioma])} · ${location.href.split("#")[0]}`);
+  return { assunto: fm(c.assunto, { tipo: rotTipo, n: n || "—" }), corpo: L.join("\n") };
+}
+
+function abrirCorrecao(contexto = {}) {
+  const c = f("corr"), co = f("comum");
+  const anterior = document.querySelector("dialog.dialogo-form");
+  if (anterior) anterior.remove();
+  let nasc = contexto.nascente;
+  if (nasc === undefined || nasc === "") nasc = estado.aba === "Buscar por Nascente" ? estado.campos.nascente : estado.aba === "Mapa" && estado.mapaNascente ? estado.mapaNascente : "";
+  const prop = contexto.propriedade !== undefined ? contexto.propriedade : estado.aba === "Buscar por Propriedade" ? estado.campos.propriedade : "";
+  const cartoes = c.tipos.map(([v, r]) => `<label class="opcao-cartao"><input type="radio" name="tipo" value="${v}"${contexto.tipo === v ? " checked" : ""}> <span>${esc(r)}</span></label>`).join("");
+  const comoSabe = c.comoSabeOpcoes.map(([v, r]) => `<option value="${v}">${esc(r)}</option>`).join("");
+  const d = document.createElement("dialog");
+  d.className = "dialogo-form";
+  d.setAttribute("aria-labelledby", "titulo-correcao");
+  d.innerHTML = `<form class="form-obs" novalidate data-tipo="${esc(contexto.tipo || "")}">
+    <div class="dialogo-topo"><h3 id="titulo-correcao">${esc(c.titulo)}</h3><button type="button" class="fechar-dialogo" aria-label="${esc(co.fechar)}">×</button></div>
+    <p>${esc(c.intro)}</p>
+    <fieldset><legend>${esc(c.oQue)}</legend><div class="opcoes-cartoes">${cartoes}</div></fieldset>
+    <div class="linha-2"><label>${esc(c.nascente)}<input name="nascente" type="number" min="1" max="1326" value="${esc(nasc || "")}"></label><label>${esc(c.propriedade)}<input name="propriedade" value="${esc(prop || "")}"></label></div>
+    <label class="so-existencia-posicao">${esc(c.comoSabe)}<select name="como"><option value=""></option>${comoSabe}</select></label>
+    <fieldset class="so-posicao"><legend>${esc(c.ondeEsta)}</legend><p class="muted">${esc(c.ondeDica)}</p><button type="button" class="botao-gps-form">${esc(co.gps)}</button><div class="linha-2"><label>${esc(co.lat)}<input name="lat" inputmode="decimal" placeholder="-22.80"></label><label>${esc(co.lon)}<input name="lon" inputmode="decimal" placeholder="-46.95"></label></div><p class="aviso-gps muted" aria-live="polite"></p></fieldset>
+    <label>${esc(c.descricao)}<textarea name="descricao" rows="4" placeholder="${esc(c.descricaoDica)}"></textarea></label>
+    <label>${esc(c.fotos)}<input name="fotos" type="file" accept="image/*" multiple></label>
+    <fieldset><legend>${esc(c.contato)}</legend><div class="linha-2"><label>${esc(c.nome)}<input name="nome" autocomplete="name"></label><label>${esc(c.emailTel)}<input name="contato" autocomplete="email"></label></div></fieldset>
+    ${blocoTermo(false)}
+    <p class="erro-form" role="alert"></p>
+    <div class="acoes-form"><button type="button" class="botao-primario enviar-email">${esc(co.enviar)}</button><button type="button" class="copiar-texto">${esc(co.copiar)}</button></div>
+    <p class="muted aviso-envio" aria-live="polite">${esc(fm(co.comoEnvia, { e: CONTATO_EMAIL }))}</p>
+  </form>`;
+  document.body.appendChild(d);
+  const form = d.querySelector("form"), erro = d.querySelector(".erro-form"), aviso = d.querySelector(".aviso-envio");
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "tipo") form.dataset.tipo = e.target.value; // mostra só os campos que esse tipo pede
   });
-  raiz.querySelector(".botao-salvar").addEventListener("click", () => avisar(t("draftSaved", { v: VERSAO })));
-  avisar("");
+  d.querySelector(".botao-gps-form").addEventListener("click", () => capturarGps(form));
+  d.querySelector(".fechar-dialogo").addEventListener("click", () => d.close());
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); }); // clique fora da caixa fecha
+  const valido = () => {
+    const problemas = [];
+    if (!form.querySelector("input[name=tipo]:checked")) problemas.push(c.faltaTipo);
+    if (!form.elements.descricao.value.trim()) problemas.push(c.faltaDescricao);
+    if (!form.elements.aceito.checked) problemas.push(co.faltaTermo);
+    erro.textContent = problemas.join(" ");
+    return !problemas.length;
+  };
+  d.querySelector(".enviar-email").addEventListener("click", () => {
+    if (!valido()) return;
+    const { assunto, corpo } = textoCorrecao(form);
+    enviarPorEmail("correcao", assunto, corpo);
+    aviso.textContent = co.abriu;
+  });
+  d.querySelector(".copiar-texto").addEventListener("click", () => {
+    if (!valido()) return;
+    const { assunto, corpo } = textoCorrecao(form);
+    guardarEnvio("correcao", assunto, corpo);
+    copiarTexto(`${assunto}\n\n${corpo}`).then(() => { aviso.textContent = fm(co.copiado, { e: CONTATO_EMAIL }); });
+  });
+  d.showModal();
+  const primeiro = form.querySelector("input[name=tipo]:checked") ? form.elements.descricao : form.querySelector("input[name=tipo]");
+  if (primeiro) primeiro.focus();
+}
+window.OBS_abrirCorrecao = abrirCorrecao; // o painel do mapa (iframe) também abre a correção
+
+/* ---- Ficha de campo da aba Identificação ---- */
+function linhaEspecie(reino, dados = {}) {
+  const F = f("id");
+  const grupos = reino === "animal" ? F.gruposAnimal : F.gruposPlanta;
+  const sel = (nome, lista, valor) => `<select name="${nome}"><option value=""></option>${lista.map(([v, r]) => `<option value="${v}"${valor === v ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>`;
+  return `<fieldset class="especie" data-reino="${reino === "animal" ? "animal" : "planta"}"><legend>${esc(reino === "animal" ? F.animal : F.planta)}</legend>
+    <div class="linha-3"><label>${esc(F.grupo)}${sel("grupo", grupos, dados.grupo)}</label><label>${esc(F.nomePopular)}<input name="nomePopular" value="${esc(dados.nomePopular || "")}"></label><label>${esc(F.nomeCientifico)}<input name="nomeCientifico" lang="la" value="${esc(dados.nomeCientifico || "")}"></label></div>
+    <div class="linha-3"><label>${esc(F.registro)}${sel("registro", F.registroOpcoes, dados.registro)}</label><label>${esc(F.quantidade)}${sel("quantidade", F.quantidadeOpcoes, dados.quantidade)}</label><label>${esc(F.origem)}${sel("origem", F.origemOpcoes, dados.origem)}</label></div>
+    <label>${esc(F.obs)}<input name="obs" value="${esc(dados.obs || "")}"></label>
+    <button type="button" class="remover-especie">${esc(F.remover)}</button></fieldset>`;
+}
+
+const CAIXAS_UNICAS = ["aceito", "nomePublico"];
+function lerFicha(form) {
+  const dados = { especies: [] };
+  for (const el of form.elements) {
+    if (!el.name || el.closest(".especie") || el.type === "file") continue;
+    if (el.type === "checkbox") {
+      if (CAIXAS_UNICAS.includes(el.name)) dados[el.name] = el.checked;
+      else {
+        dados[el.name] = dados[el.name] || [];
+        if (el.checked) dados[el.name].push(el.value);
+      }
+    } else if (el.type === "radio") {
+      if (el.checked) dados[el.name] = el.value;
+    } else dados[el.name] = el.value;
+  }
+  form.querySelectorAll(".especie").forEach((fs) => {
+    const e = { reino: fs.dataset.reino };
+    fs.querySelectorAll("[name]").forEach((el) => { e[el.name] = el.value; });
+    dados.especies.push(e);
+  });
+  dados.fotos = Array.from((form.elements.fotos && form.elements.fotos.files) || []).map((a) => a.name);
+  return dados;
+}
+function preencherFicha(form, dados) {
+  for (const el of form.elements) {
+    if (!el.name || el.closest(".especie") || el.type === "file" || !(el.name in dados)) continue;
+    const v = dados[el.name];
+    if (el.type === "checkbox") el.checked = CAIXAS_UNICAS.includes(el.name) ? !!v : Array.isArray(v) && v.includes(el.value);
+    else if (el.type === "radio") el.checked = v === el.value;
+    else el.value = v;
+  }
+  const lista = form.querySelector(".lista-especies");
+  lista.innerHTML = (dados.especies || []).map((e) => linhaEspecie(e.reino, e)).join("");
+}
+function textoFicha(d) {
+  const F = f("id"), co = f("comum"), tm = f("termo"), x = (v) => (v && String(v).trim()) || "—";
+  const L = [`${fm(F.assunto, { n: x(d.nascente) })} — Observatório das Nascentes v.${VERSAO}`, ""];
+  L.push(`== ${F.secQual}`, `${F.nascente}: ${x(d.nascente)}`, `${F.propriedade}: ${x(d.propriedade)}`, `${F.nomeNascente}: ${x(d.nomeNascente)}`, `${F.data}: ${x(d.data)}`, `${co.lat}, ${co.lon}: ${x(d.lat)}, ${x(d.lon)}`, "");
+  L.push(
+    `== ${F.secHoje}`,
+    `${F.existe} ${rotuloDe(F.existeOpcoes, d.existe)}`,
+    `${F.tipo} ${rotuloDe(F.tipoOpcoes, d.tipo)}`,
+    `${F.vazao} ${rotuloDe(F.vazaoOpcoes, d.vazao)}`,
+    `${F.aspecto} ${rotulosDe(F.aspectoOpcoes, d.aspecto)}`,
+    `${F.usos} ${rotulosDe(F.usosOpcoes, d.usos)}`,
+    `${F.entorno} ${rotuloDe(F.entornoOpcoes, d.entorno)}`,
+    `${F.cerca} ${rotuloDe(F.cercaOpcoes, d.cerca)}`,
+    `${F.ameacas} ${rotulosDe(F.ameacasOpcoes, d.ameacas)}`,
+    "",
+    `== ${F.secBio}`,
+  );
+  (d.especies || []).forEach((e, i) => {
+    const grupos = e.reino === "animal" ? F.gruposAnimal : F.gruposPlanta;
+    const partes = [e.reino === "animal" ? F.animal : F.planta, rotuloDe(grupos, e.grupo), x(e.nomePopular) + (e.nomeCientifico ? ` (${e.nomeCientifico})` : ""), `${F.registro}: ${rotuloDe(F.registroOpcoes, e.registro)}`, `${F.quantidade}: ${rotuloDe(F.quantidadeOpcoes, e.quantidade)}`, `${F.origem}: ${rotuloDe(F.origemOpcoes, e.origem)}`];
+    if (e.obs) partes.push(e.obs);
+    L.push(`${i + 1}. ${partes.join(" · ")}`);
+  });
+  if (!(d.especies || []).length) L.push("—");
+  L.push("", `== ${F.secPessoas}`, `${F.responsavel}: ${x(d.responsavel)}`, `${F.apoiador}: ${x(d.apoiador)}`, `${F.fotos}: ${(d.fotos || []).join(", ") || "—"}`, `${F.descricao}: ${x(d.descricao)}`, `${F.oportunidades}: ${x(d.oportunidades)}`, `${F.desafios}: ${x(d.desafios)}`, "");
+  L.push(`== ${F.secContato}`, `${F.nome}: ${x(d.nome)}`, `${F.emailTel}: ${x(d.contato)}`, `${F.perfil} ${rotuloDe(F.perfilOpcoes, d.perfil)}`, "");
+  L.push(`== ${F.secTermo}`, `${tm.aceito} ${d.aceito ? co.sim : co.nao}`, `${tm.nomePublico} ${d.nomePublico ? co.sim : co.nao}`, "", `${new Date().toLocaleString(LOCALE[estado.idioma])} · ${location.href.split("#")[0]}`);
+  return L.join("\n");
+}
+
+const CHAVE_FICHA = "obs_ficha_campo";
+function abaIdentificacao() {
+  const F = f("id"), co = f("comum");
+  const grupo = (titulo, nome, lista, tipo = "radio") =>
+    `<fieldset><legend>${esc(titulo)}</legend><div class="opcoes-chips">${lista.map(([v, r]) => `<label class="chip"><input type="${tipo}" name="${nome}" value="${v}"> <span>${esc(r)}</span></label>`).join("")}</div></fieldset>`;
+  const hoje = new Date();
+  const dataHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const perfis = F.perfilOpcoes.map(([v, r]) => `<option value="${v}">${esc(r)}</option>`).join("");
+  const raiz = elemento(`<div class="grid ficha-campo" style="grid-template-columns:1fr"><main class="main"><form class="form-obs ficha" novalidate>
+    <p class="intro-ficha">${esc(F.intro)}</p>
+    <section><h4>${esc(F.secQual)}</h4>
+      <div class="linha-3"><label>${esc(F.nascente)}<input name="nascente" type="number" min="1" max="1326" value="${esc(estado.campos.nascente || "")}"></label><label>${esc(F.propriedade)}<input name="propriedade"></label><label>${esc(F.data)}<input name="data" type="date" value="${dataHoje}"></label></div>
+      <label>${esc(F.nomeNascente)}<input name="nomeNascente"></label>
+      <button type="button" class="botao-gps-form">${esc(co.gps)}</button>
+      <div class="linha-2"><label>${esc(co.lat)}<input name="lat" inputmode="decimal"></label><label>${esc(co.lon)}<input name="lon" inputmode="decimal"></label></div><p class="aviso-gps muted" aria-live="polite"></p>
+    </section>
+    <section><h4>${esc(F.secHoje)}</h4>
+      ${grupo(F.existe, "existe", F.existeOpcoes)}${grupo(F.tipo, "tipo", F.tipoOpcoes)}${grupo(F.vazao, "vazao", F.vazaoOpcoes)}${grupo(F.aspecto, "aspecto", F.aspectoOpcoes, "checkbox")}${grupo(F.usos, "usos", F.usosOpcoes, "checkbox")}${grupo(F.entorno, "entorno", F.entornoOpcoes)}${grupo(F.cerca, "cerca", F.cercaOpcoes)}${grupo(F.ameacas, "ameacas", F.ameacasOpcoes, "checkbox")}
+    </section>
+    <section><h4>${esc(F.secBio)}</h4><p class="muted">${esc(F.bioIntro)}</p><div class="lista-especies"></div><p class="sem-especies muted">${esc(F.semEspecies)}</p>
+      <div class="acoes-form"><button type="button" class="add-especie" data-reino="planta">${esc(F.addPlanta)}</button><button type="button" class="add-especie" data-reino="animal">${esc(F.addAnimal)}</button></div></section>
+    <section><h4>${esc(F.secPessoas)}</h4>
+      <div class="linha-2"><label>${esc(F.responsavel)}<input name="responsavel"></label><label>${esc(F.apoiador)}<input name="apoiador"></label></div>
+      <label>${esc(F.fotos)}<input name="fotos" type="file" accept="image/*" multiple></label><p class="muted">${esc(F.fotosDica)}</p>
+      <label>${esc(F.descricao)}<textarea name="descricao" rows="3"></textarea></label>
+      <label>${esc(F.oportunidades)}<textarea name="oportunidades" rows="3"></textarea></label>
+      <label>${esc(F.desafios)}<textarea name="desafios" rows="3"></textarea></label>
+    </section>
+    <section><h4>${esc(F.secContato)}</h4><div class="linha-3"><label>${esc(F.nome)}<input name="nome" autocomplete="name"></label><label>${esc(F.emailTel)}<input name="contato" autocomplete="email"></label><label>${esc(F.perfil)}<select name="perfil"><option value=""></option>${perfis}</select></label></div></section>
+    <section><h4>${esc(F.secTermo)}</h4>${blocoTermo(true)}</section>
+    <p class="erro-form" role="alert"></p><p class="aviso-ficha muted" aria-live="polite"></p>
+    <div class="acoes-form"><button type="button" class="botao-primario enviar-email">${esc(co.enviar)}</button><button type="button" class="copiar-texto">${esc(co.copiar)}</button><button type="button" class="salvar-ficha">${esc(F.salvar)}</button><button type="button" class="limpar-ficha">${esc(F.limpar)}</button></div>
+    <p class="muted">${esc(fm(co.comoEnvia, { e: CONTATO_EMAIL }))}</p>
+  </form></main></div>`);
+  const form = raiz.querySelector("form"), lista = raiz.querySelector(".lista-especies");
+  const erro = raiz.querySelector(".erro-form"), aviso = raiz.querySelector(".aviso-ficha");
+  const semEspecies = () => { raiz.querySelector(".sem-especies").hidden = !!lista.children.length; };
+  const hora = (iso) => new Date(iso).toLocaleString(LOCALE[estado.idioma], { dateStyle: "short", timeStyle: "short" });
+  const salvar = (mostrar) => {
+    try {
+      const quando = new Date().toISOString();
+      localStorage.setItem(CHAVE_FICHA, JSON.stringify({ quando, dados: lerFicha(form) }));
+      if (mostrar) aviso.textContent = fm(F.salvo, { h: hora(quando) });
+    } catch (e) { /* sem armazenamento neste aparelho */ }
+  };
+  // continua a ficha guardada neste aparelho, se houver
+  try {
+    const guardada = JSON.parse(localStorage.getItem(CHAVE_FICHA) || "null");
+    if (guardada && guardada.dados) {
+      preencherFicha(form, guardada.dados);
+      aviso.textContent = fm(F.restaurado, { h: hora(guardada.quando) });
+    }
+  } catch (e) { /* ficha guardada ilegível: começa vazia */ }
+  semEspecies();
+  let espera = 0;
+  form.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(() => salvar(false), 400); });
+  form.addEventListener("change", () => { clearTimeout(espera); espera = setTimeout(() => salvar(false), 400); });
+  form.addEventListener("click", (e) => {
+    const add = e.target.closest(".add-especie");
+    if (add) {
+      lista.insertAdjacentHTML("beforeend", linhaEspecie(add.dataset.reino));
+      lista.lastElementChild.querySelector("select").focus();
+      semEspecies();
+      salvar(false);
+      return;
+    }
+    const remover = e.target.closest(".remover-especie");
+    if (remover) {
+      remover.closest(".especie").remove();
+      semEspecies();
+      salvar(false);
+    }
+  });
+  raiz.querySelector(".botao-gps-form").addEventListener("click", () => capturarGps(form));
+  raiz.querySelector(".salvar-ficha").addEventListener("click", () => salvar(true));
+  raiz.querySelector(".limpar-ficha").addEventListener("click", () => {
+    if (!window.confirm(F.confirmaLimpar)) return;
+    try { localStorage.removeItem(CHAVE_FICHA); } catch (e) { /* nada guardado */ }
+    form.reset();
+    form.elements.data.value = dataHoje;
+    lista.innerHTML = "";
+    semEspecies();
+    erro.textContent = "";
+    aviso.textContent = F.limpo;
+  });
+  const pronto = () => {
+    erro.textContent = form.elements.aceito.checked ? "" : co.faltaTermo;
+    return form.elements.aceito.checked;
+  };
+  raiz.querySelector(".enviar-email").addEventListener("click", () => {
+    if (!pronto()) return;
+    const d = lerFicha(form);
+    salvar(false);
+    enviarPorEmail("ficha", fm(F.assunto, { n: d.nascente || "—" }), textoFicha(d));
+    aviso.textContent = co.abriu;
+  });
+  raiz.querySelector(".copiar-texto").addEventListener("click", () => {
+    if (!pronto()) return;
+    const d = lerFicha(form), assunto = fm(F.assunto, { n: d.nascente || "—" }), corpo = textoFicha(d);
+    guardarEnvio("ficha", assunto, corpo);
+    copiarTexto(`${assunto}\n\n${corpo}`).then(() => { aviso.textContent = fm(co.copiado, { e: CONTATO_EMAIL }); });
+  });
   return raiz;
 }
 
@@ -742,6 +1082,7 @@ function desenhar() {
   aplicarTemaEIdioma();
   app.innerHTML = cabecalho() + esbocoCelular() + faixaEtapa() + faixaApi(estado.situacaoApi) + botoesTopo() + barraDeAbas();
   app.appendChild(estado.telaAba);
+  app.insertAdjacentHTML("beforeend", balaoCorrecao()); // balão "Sugerir correção", em todas as abas
 }
 
 function montarAba() {
@@ -771,6 +1112,22 @@ app.addEventListener("click", (evento) => {
     gravarPreferencia("obs_tema", estado.tema);
     if (estado.aba === "Mapa") montarAba(); // o mapa recebe o tema pelo endereço
     desenhar();
+    return;
+  }
+  const botao3d = evento.target.closest("[data-modo3d]");
+  if (botao3d) {
+    // liga ou desliga "Girar com o mouse" / "Girar sozinho" em todas as abas (e no painel do mapa)
+    const chave = botao3d.dataset.modo3d, novo = { [chave]: !modo3d()[chave] };
+    if (window.Relevo3D) window.Relevo3D.definir(novo);
+    else {
+      window.OBS_3D_MODO = Object.assign(modo3d(), novo);
+      marcarBotoes3d(window.OBS_3D_MODO);
+    }
+    return;
+  }
+  const corrigir = evento.target.closest("[data-corrigir]");
+  if (corrigir) {
+    abrirCorrecao({ tipo: corrigir.dataset.corrigir || undefined, nascente: corrigir.dataset.nascente });
     return;
   }
   const verNoMapa = evento.target.closest("[data-ver-no-mapa]");
@@ -849,7 +1206,7 @@ window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").
 
 /* Se o 3D não funcionar, as séries voltam às imagens paradas e as réguas mudam de escala. */
 document.addEventListener("obs-3d-falhou", () => desenharReguas(document.body, true));
-document.addEventListener("obs-3d-angulo", () => desenharReguas(document.body)); // inclinação mudou pelo arraste
+document.addEventListener("obs-3d-modo", (e) => marcarBotoes3d(e.detail)); // os botões mostram se cada modo está ligado
 setTimeout(() => {
   if (window.Relevo3D || window.OBS_3D === false || !TEM_WEBGL) return;
   window.OBS_3D = false; // o motor 3D não carregou: usa as imagens paradas

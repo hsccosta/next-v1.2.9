@@ -1,9 +1,9 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.12)
+# Observatório das Nascentes — APA de Campinas (v.1.2.13)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.12 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo girando, régua de altitudes, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
-| v.1.2.12 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.12, aberta pela pasta do código. |
+| v.1.2.13 (atual) | https://hsccosta.github.io/next-v1.2.9/ | Versão editável: séries 2016–2023 em blocos 3D do relevo (de frente, com botões para girar), ficha de campo com biodiversidade, balão para sugerir correções, régua de altitudes e inclinação, latitude e longitude, explicações nos ícones ⓘ, modo escuro e três idiomas. Mesmo código de `reconstruida/`. |
+| v.1.2.13 | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma v.1.2.13, aberta pela pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
@@ -25,6 +25,7 @@
   - `textos.js`: textos da tela, traduções e listas fixas (abas, legenda, indicadores, tipos de transição).
   - `app.js`: dados, buscas e montagem das telas, com comentários em português.
   - `estilo.css`: o visual (CSS da v.1.2.9, com os ajustes da v.1.2.10 e da v.1.2.11 no fim, incluindo o modo escuro).
+  - `formularios.js`: textos da ficha de campo, do balão "Sugerir correção" e do termo de participação (PT, EN, ES) e o e-mail que recebe os envios (`CONTATO_EMAIL`).
   - `relevo3d.js`: o motor dos blocos 3D (three.js 0.160, em `vendor/`). Desenha com um só contexto WebGL todos os `<canvas class="c3d">` visíveis da página e do mapa; os que saem da tela liberam a memória.
   - `mapa-camadas.html`: o mapa interativo (Leaflet), lendo os dados de `../data/`. Recebe `?lang=pt|en|es`, `?tema=claro|escuro` e `?nascente=N` do app.
 
@@ -33,6 +34,30 @@
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
+
+## O que mudou na v.1.2.13 (28/12/2026)
+
+- **Blocos 3D de frente na abertura:** parados e vistos de cima, com o norte para cima, como um mapa. Acima de cada sequência há dois botões, que valem para todas as abas e para o painel do mapa:
+  - **Girar com o mouse:** arrastar qualquer bloco gira (para os lados) e inclina (para cima e para baixo) todos juntos; clique duplo volta de frente; no celular, arrastar para os lados.
+  - **Girar sozinho:** todos giram juntos no sentido horário, no ângulo em que estão.
+  - Com os dois desligados, cada bloco é desenhado uma vez só, e a página fica leve.
+- **Texturas mais legíveis:** seta do declive 25% mais grossa e com borda preta mais firme (sumia nos tons claros de pasto e mosaico); contornos brancos do que mudou e curvas de nível com o dobro da espessura. As 1.326 texturas foram refeitas.
+- **Régua:** a diferença tem o mesmo tamanho dos outros números, sem negrito. A escala agora é fixa (3,75 vezes a vertical dos blocos vistos a 40°), igual para todas as nascentes, e não muda quando os blocos giram ou inclinam.
+- **Inclinação do terreno na nascente:** um ângulo desenhado sob a régua e uma linha no painel (graus, %, e para onde desce), pela diferença de altitude 10 m para cada lado no Copernicus GLO-30 (campos `inclinacao`, `inclinacao_pct` e `desce_para` em `data/nascentes_coord_altitudes.json`). Mediana de 9,7°; 90% abaixo de 16,6°.
+- **Classe Predominante mais leve:** mostra 20 fichas por vez, com o botão "Mostrar mais".
+- **Ficha de campo (aba Identificação):** agora funciona. Ela tem:
+  - qual nascente, com GPS;
+  - a nascente hoje: se existe (5 respostas), como a água aparece, quanta água, como está, usos, entorno, cerca e ameaças;
+  - plantas e animais, com cadastro de espécies (grupo, nome popular e científico, como registrou, quantos, origem e observação);
+  - pessoas, fotos e textos, e o contato de quem preencheu;
+  - o termo de participação (obrigatório) e a autorização opcional para citar o nome.
+
+  A ficha fica guardada no aparelho enquanto se preenche e sai por e-mail para `CONTATO_EMAIL` (ou com "Copiar texto").
+- **Balão "Sugerir correção" em todas as abas:**
+  - Tipos de correção: a nascente não existe neste lugar; está em outro lugar (com GPS ou coordenadas); propriedade/CAR; uso e cobertura; outro dado.
+  - Também aparece como link no painel da nascente e no painel do mapa.
+  - Mesmo envio por e-mail, com o termo, e uma cópia guardada no aparelho.
+- **Termo de participação:** baseado no que o app já dizia (projeto de doutorado, contato da aba Sobre) e na LGPD: para que os dados servem (pesquisa acadêmica e campanhas autorizadas), o que não se faz com eles, fotos e direitos de quem envia. É um rascunho para revisão da orientação e, se a pesquisa pedir, do Comitê de Ética.
 
 ## O que mudou na v.1.2.12 (27/12/2026)
 
