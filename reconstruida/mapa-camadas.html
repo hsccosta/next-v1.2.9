@@ -3,48 +3,60 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mapa — Observatório das Nascentes v.1.2.15</title>
+  <title>Mapa — Observatório das Nascentes v.1.2.16</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; width: 100%; margin: 0; }
-    body { font-family: "Times New Roman", serif; }
+    /* v.1.2.16: tipografia da APA de Campinas (Montserrat nos títulos e botões, Open Sans no texto), hospedada em fontes/ */
+    @font-face { font-family: "Montserrat"; font-weight: 600; font-display: swap; src: url(fontes/montserrat-latin-600-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Montserrat"; font-weight: 700; font-display: swap; src: url(fontes/montserrat-latin-700-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Montserrat"; font-weight: 800; font-display: swap; src: url(fontes/montserrat-latin-800-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Open Sans"; font-weight: 400; font-display: swap; src: url(fontes/open-sans-latin-400-normal.woff2) format("woff2"); }
+    @font-face { font-family: "Open Sans"; font-weight: 700; font-display: swap; src: url(fontes/open-sans-latin-700-normal.woff2) format("woff2"); }
+    body { font-family: "Open Sans", system-ui, sans-serif; }
+    .consulta-panel h3, .consulta-panel h4, .botao-3d, .link-corrigir, .controles-3d .rotulo-visao { font-family: "Montserrat", system-ui, sans-serif; }
+    .consulta-panel h3 { font-weight: 800; }
+    .consulta-panel h4 { font-weight: 700; color: #007345; }
+    html[data-tema="escuro"] .consulta-panel h4 { color: #8fd9b2; }
+    .consulta-panel { border-top: 4px solid #008f4f; }
+    .link-corrigir { color: #883b31; }
     .leaflet-control-layers, .leaflet-popup-content { font-size: 13px; }
     .status {
       position: absolute; left: 10px; bottom: 22px; z-index: 1000;
       background: rgba(255,255,255,.92); border: 1px solid #ddd; border-radius: 4px;
-      padding: 6px 8px; color: #245269; font-size: 12px; max-width: 280px;
+      padding: 6px 8px; color: #373435; font-size: 12px; max-width: 280px;
       box-shadow: 0 1px 3px rgba(0,0,0,.12);
     }
     .consulta-panel {
       position: absolute; top: 12px; right: 12px; z-index: 1000;
       width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 38px); overflow: auto;
-      background: rgba(255,255,255,.97); border: 1px solid #cfd8dc; border-radius: 8px;
+      background: rgba(255,255,255,.97); border: 1px solid #cfe3d7; border-radius: 8px;
       padding: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.18); color: #1f2d2f; font-size: 13px;
     }
-    .consulta-panel h3 { margin: 0 0 8px; font-size: 17px; color: #184e2b; }
-    .consulta-panel h4 { margin: 12px 0 6px; font-size: 14px; color: #245269; }
+    .consulta-panel h3 { margin: 0 0 8px; font-size: 17px; color: #007345; }
+    .consulta-panel h4 { margin: 12px 0 6px; font-size: 14px; color: #373435; }
     .consulta-panel p { margin: 4px 0; }
     .consulta-panel table { width: 100%; border-collapse: collapse; margin-top: 6px; }
     .consulta-panel th, .consulta-panel td { border: 1px solid #e0e0e0; padding: 4px; text-align: left; vertical-align: top; }
-    .consulta-panel th { background: #f5f8f6; }
-    .consulta-panel .muted { color: #607d8b; font-size: 12px; }
+    .consulta-panel th { background: #eef6f1; }
+    .consulta-panel .muted { color: #555555; font-size: 12px; }
     .consulta-panel .close-panel { float: right; border: 1px solid #bbb; background: #fff; border-radius: 4px; cursor: pointer; }
-    .consulta-panel a { color: #1565c0; }
+    .consulta-panel a { color: #007345; }
     .anos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; width: 100%; margin: 8px 0 10px; }
     .anos figure { margin: 0; min-width: 0; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; }
-    .anos figcaption { text-align: center; color: #245269; background: #f3f8fb; border-bottom: 1px solid #ddd; font-size: 10px; font-weight: bold; padding: 1px 0; }
+    .anos figcaption { text-align: center; color: #373435; background: #f1f6f3; border-bottom: 1px solid #ddd; font-size: 10px; font-weight: bold; padding: 1px 0; }
     .anos img, .anos canvas { display: block; width: 100%; height: auto; }
     .anos canvas { aspect-ratio: 101 / 112; }
     html.modo-arraste-3d .anos canvas { cursor: grab; touch-action: pan-y; }
     .controles-3d { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
-    .botao-3d { min-height: 34px; min-width: 44px; padding: 4px 10px; border: 1px solid #9cc7ea; border-radius: 17px; background: #fff; color: #1565c0; font: 600 13px system-ui, sans-serif; cursor: pointer; }
-    .botao-3d[aria-pressed=true] { background: #1e88e5; border-color: #1e88e5; color: #fff; }
-    .rotulo-visao { align-self: center; font: 600 13px system-ui, sans-serif; }
+    .botao-3d { min-height: 34px; min-width: 44px; padding: 4px 10px; border: 1px solid #8cc7a8; border-radius: 17px; background: #fff; color: #007345; font: 600 13px "Montserrat", system-ui, sans-serif; cursor: pointer; }
+    .botao-3d[aria-pressed=true] { background: #007345; border-color: #007345; color: #fff; }
+    .rotulo-visao { align-self: center; font: 600 13px "Montserrat", system-ui, sans-serif; }
     .selo-fogo { display: flex; align-items: center; justify-content: center; gap: 2px; color: #d84315; font: 600 9.5px system-ui, sans-serif; white-space: nowrap; }
     html[data-tema="escuro"] .selo-fogo { color: #ff8a65; }
-    .link-corrigir { min-height: 38px; margin: 4px 0; padding: 6px 10px; border: 1px dashed #d97706; border-radius: 8px; background: #fff8eb; color: #8a4b00; font: 13px system-ui, sans-serif; cursor: pointer; text-align: left; }
-    html[data-tema="escuro"] .botao-3d { background: #1d242b; border-color: #3d5a75; color: #9fd0f5; }
-    html[data-tema="escuro"] .botao-3d[aria-pressed=true] { background: #1e88e5; color: #fff; }
+    .link-corrigir { min-height: 38px; margin: 4px 0; padding: 6px 10px; border: 1px dashed #f79633; border-radius: 8px; background: #fff8eb; color: #883b31; font: 600 13px "Montserrat", system-ui, sans-serif; cursor: pointer; text-align: left; }
+    html[data-tema="escuro"] .botao-3d { background: #1d242b; border-color: #2c5c44; color: #8fd9b2; }
+    html[data-tema="escuro"] .botao-3d[aria-pressed=true] { background: #007345; color: #fff; }
     html[data-tema="escuro"] .link-corrigir { background: #2a2012; border-color: #b77418; color: #f5c27a; }
     html.arrastando-3d, html.arrastando-3d * { cursor: grabbing !important; user-select: none; }
     @media (max-width: 760px) {
@@ -59,13 +71,13 @@
     html[data-tema="escuro"] .leaflet-popup-tip, html[data-tema="escuro"] .leaflet-bar a {
       background: #1d242b; color: #e4e7ea; border-color: #3a4652;
     }
-    html[data-tema="escuro"] .consulta-panel h3 { color: #81c784; }
-    html[data-tema="escuro"] .consulta-panel h4, html[data-tema="escuro"] .status { color: #9fd0f5; }
-    html[data-tema="escuro"] .consulta-panel th { background: #22303c; color: #bcdcf5; }
+    html[data-tema="escuro"] .consulta-panel h3 { color: #6fd09e; }
+    html[data-tema="escuro"] .consulta-panel h4, html[data-tema="escuro"] .status { color: #8fd9b2; }
+    html[data-tema="escuro"] .consulta-panel th { background: #1e2f27; color: #b5e3c9; }
     html[data-tema="escuro"] .consulta-panel th, html[data-tema="escuro"] .consulta-panel td { border-color: #33404c; }
     html[data-tema="escuro"] .consulta-panel .muted { color: #a9b2bb; }
     html[data-tema="escuro"] .consulta-panel .close-panel { background: #1d242b; color: #e4e7ea; border-color: #3a4652; }
-    html[data-tema="escuro"] .consulta-panel a, html[data-tema="escuro"] .leaflet-container a { color: #64b5f6; }
+    html[data-tema="escuro"] .consulta-panel a, html[data-tema="escuro"] .leaflet-container a { color: #4cc38a; }
     html[data-tema="escuro"] .anos figure { border-color: #33404c; }
     html[data-tema="escuro"] .anos figcaption { background: transparent; color: #cfd5da; border-color: #33404c; }
   </style>
@@ -310,7 +322,7 @@
       };
       const camadas = [
         [m('municipality'), L.geoJSON(campinas, { style: { color: tema === 'escuro' ? '#bbb' : '#444', weight: 1.5, fillColor: '#f3f3f3', fillOpacity: 0.08 }, onEachFeature: (f, l) => l.bindPopup(`<strong>${m('municipality')}</strong>`) }), true],
-        [m('apa'), L.geoJSON(apa, { style: { color: '#2e7d32', weight: 3, fillColor: '#66bb6a', fillOpacity: 0.10 }, onEachFeature: (f, l) => l.bindPopup(`<strong>${m('apa')}</strong>`) }), true],
+        [m('apa'), L.geoJSON(apa, { style: { color: '#009355', weight: 3, fillColor: '#009355', fillOpacity: 0.08 }, onEachFeature: (f, l) => l.bindPopup(`<strong>${m('apa')}</strong>`) }), true],
         [m('car'), L.geoJSON(car, { style: { color: tema === 'escuro' ? '#9e9e9e' : '#6d6d6d', weight: 1, fillColor: '#bdbdbd', fillOpacity: 0.18 },
           onEachFeature: (f, l) => l.bindPopup(`<strong>${m('carPopup', { n: f.properties.id })}</strong><br>${escapeHtml(f.properties.COD_IMOVEL)}<br>${m('carArea', { a: formatNumber(f.properties.NUM_AREA) })}`) }), true],
         [m('springsAll'), L.geoJSON(nascMun, nascenteOpcoes), false],
@@ -330,7 +342,7 @@
         });
         if (alvo) {
           map.setView(alvo.getBounds().getCenter(), 17);
-          alvo.setStyle({ color: '#1e88e5', weight: 3 });
+          alvo.setStyle({ color: '#00bade', weight: 3.5 });
           renderConsultaPanel(alvo.feature);
           alvo.openPopup();
         }

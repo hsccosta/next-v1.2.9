@@ -1,9 +1,9 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.15)
+# Observatório das Nascentes — APA de Campinas (v.1.2.16)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.15 (atual), para quem usa | https://hsccosta.github.io/next-v1.2.9/ | Versão para o público: as consultas, o mapa, a ficha de campo e a aba Sobre, sem as partes de desenvolvimento (abas Plataforma e Inteligência Ambiental, faixas da etapa e da API, link da versão anterior). |
-| v.1.2.15, para quem desenvolve | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma versão, com todas as abas e faixas. É a página da pasta do código. |
+| v.1.2.16 (atual), para quem usa | https://hsccosta.github.io/next-v1.2.9/ | Versão para o público: as consultas, o mapa, a ficha de campo e a aba Sobre, sem as partes de desenvolvimento (abas Plataforma e Inteligência Ambiental, faixas da etapa e da API, link da versão anterior). |
+| v.1.2.16, para quem desenvolve | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma versão, com todas as abas e faixas. É a página da pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
@@ -35,6 +35,15 @@
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
+
+## O que mudou na v.1.2.16 (29/12/2026): padrões visuais da APA de Campinas
+Base: *Manual de Identidade Visual, Sinalização e Comunicação da APA de Campinas* (SVDS/Prefeitura de Campinas, Econsult), em especial a parte "Materiais digitais — Portal Digital da APA".
+- **Cores**: a interface usa a paleta da APA. Verde escuro #007345 nos botões, links, ícones e rodapé (texto branco, 5,9:1); faixa do título da página #008F4F com título branco; verde #009355 na linha do menu e no limite da APA no mapa; azul #00B0DB no ícone ⓘ (o pictograma de informação do manual); laranja #F79633 (o do lobo-guará) no balão "Sugerir correção", com texto preto; marrom #883B31 no link de correção. As cores das classes do MapBiomas (imagens, blocos 3D, legendas e tabelas) não mudaram: elas vêm dos dados.
+- **Tipografia**: Montserrat nos títulos, no menu e nos botões; Open Sans no texto, como no Portal. As fontes ficam no site (`reconstruida/fontes/`, licença SIL OFL 1.1), sem chamar o Google.
+- **Estrutura do Portal**: cabeçalho branco com a marca do Observatório à esquerda e idioma e modo claro/escuro à direita; menu principal em maiúsculas; faixa verde com o título de cada aba; "Acesso rápido" com pictogramas brancos em círculos verdes na primeira aba (no lugar dos "Atalhos"); rodapé com uma faixa clara e uma faixa verde #007345 com texto branco e contato. A aba Sobre ganhou o item "Identidade visual".
+- Na versão para quem usa saiu o botão "Abrir mapa interativo", repetido no menu e no acesso rápido.
+- **Modo escuro**: os mesmos papéis, com verdes mais claros para o texto (contraste de 8:1 ou mais).
+- **Logotipo da APA**: não foi colocado. O manual pede o logotipo em peças associadas à Unidade de Conservação; ele entra quando houver autorização da gestão da APA e os arquivos oficiais.
 
 ## O que mudou na v.1.2.15 (28/12/2026)
 - **Exagero vertical** no seletor do topo das abas com nascentes e no painel do mapa, ao lado de 2D, 3D e Panorâmica, com o ícone ⓘ: 1× (escala real, a abertura), 1,5×, 2× e 3×. Vale para todas as abas e para o mapa. Multiplica as alturas do relevo e dos símbolos; a base de 14 m não muda. No 2D (de cima) o exagero não aparece, então escolher mais de 1× no 2D passa para o 3D. A régua, as altitudes e o ângulo da inclinação continuam na escala real. Código: `exagerar()` em `reconstruida/relevo3d.js`.

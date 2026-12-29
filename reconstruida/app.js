@@ -1039,7 +1039,7 @@ function abaSobre() {
   const explicacoes = ["imagens", "regua", "coordenadas", "classes", "propriedade", "transicoes"]
     .map((k) => `<li>${(INFO[estado.idioma] || INFO.pt)[k]}</li>`)
     .join("");
-  return elemento(`<section class="sobre"><h4>${esc(t("aboutTitle"))}</h4><p>${esc(MODO_USUARIO ? t("aboutText").split(/(?<=\.) /)[0] : t("aboutText"))} (v.${VERSAO})</p><h5>${esc(t("aboutSources"))}</h5><ul>${fontes}</ul><ul class="sobre-explicacoes">${explicacoes}</ul><p>${esc(t("aboutContact"))}</p></section>`);
+  return elemento(`<section class="sobre"><h4>${esc(t("aboutTitle"))}</h4><p>${esc(MODO_USUARIO ? t("aboutText").split(/(?<=\.) /)[0] : t("aboutText"))} (v.${VERSAO})</p><h5>${esc(t("aboutSources"))}</h5><ul>${fontes}</ul><ul class="sobre-explicacoes">${explicacoes}</ul><p>${esc(t("aboutContact"))}</p><h5>${esc(t("aboutIdentityTitle"))}</h5><p>${esc(t("footerStyle"))}</p></section>`);
 }
 
 const MONTAR_ABA = {
@@ -1066,19 +1066,36 @@ const ABAS_DESENVOLVIMENTO = ["Plataforma", "Inteligência Ambiental"];
 const ABAS_VISIVEIS = MODO_USUARIO ? ABAS.filter((a) => !ABAS_DESENVOLVIMENTO.includes(a)) : ABAS;
 
 function cabecalho() {
-  return `<header class="project-header"><img class="project-logo" src="${BASE}/logo-observatorio-nascentes.webp" alt="Logo" width="80" height="80"><h2 class="titulo-principal">${esc(t("titleLead"))} <span>${esc(t("titleMiddle"))}</span><br>${esc(t("titleEnd"))} <span>v.${VERSAO} - ${esc(t("apa"))}</span></h2></header>`;
+  // v.1.2.16 (padrão do Portal Digital da APA): marca à esquerda; idioma e modo claro/escuro à direita
+  return `<header class="project-header"><div class="marca-obs"><img class="project-logo" src="${BASE}/logo-observatorio-nascentes.webp" alt="${esc(t("logoAlt"))}" width="80" height="80"><h2 class="titulo-principal"><span>${esc(t("titleLead"))}</span> ${esc(t("titleMiddle"))} <br><span>${esc(t("titleEnd"))}</span> · ${esc(t("apa"))} <small class="versao-site">v.${VERSAO}</small></h2></div>${ferramentasTopo()}</header>`;
 }
 
-function esbocoCelular() {
+function ferramentasTopo() {
   const idiomas = ["pt", "en", "es"]
     .map((i) => `<button class="${estado.idioma === i ? "language-pill active" : "language-pill"}" data-idioma="${i}" aria-pressed="${estado.idioma === i}">${i.toUpperCase()}</button>`)
     .join("");
   const escuro = estado.tema === "escuro";
   const tema = `<button class="light-mode-pill" data-tema-alternar aria-label="${esc(t("themeSwitch"))}" title="${esc(t("themeSwitch"))}">${escuro ? "☾" : "☀"} ${esc(escuro ? t("themeDark") : t("themeLight"))}</button>`;
-  const atalhos = ["Buscar por Nascente", "Buscar por Propriedade", "Mapa"]
-    .map((aba) => `<button class="mobile-action-card" data-aba="${aba}"><strong>${esc(nomeAba(aba))}</strong><span>${esc(aba === "Mapa" ? t("openMap") : t("quickSearch"))}</span></button>`)
-    .join("");
-  return `<section class="mobile-light-sketch"><div><span class="badge-plan">${esc(t("sketchBadge"))}</span><h3>${esc(t("sketchTitle"))}</h3><p>${esc(t("sketchText"))}</p></div><div class="mobile-language-row" aria-label="${esc(t("language"))}">${idiomas}${tema}</div><div class="mobile-card-grid">${atalhos}<button class="mobile-action-card" data-aba="Identificação"><strong>${esc(nomeAba("Identificação"))}</strong><span>${esc(t("fieldMode"))}</span></button>${MODO_USUARIO ? "" : `<button class="mobile-action-card" data-aba="Plataforma"><strong>${esc(nomeAba("Plataforma"))}</strong><span>${esc(t("savedDraft"))}</span></button>`}</div></section>`;
+  return `<div class="ferramentas-topo" aria-label="${esc(t("language"))}">${idiomas}${tema}</div>`;
+}
+/* Acesso rápido, como os "links importantes" do Portal Digital da APA: pictogramas brancos em círculo verde #007345.
+   Aparece só na primeira aba, que faz o papel da página inicial. */
+const PICTOGRAMAS = {
+  nascente: '<path d="M12 2.5c-.4 0-.8.2-1 .6C9 6.3 5.5 11.1 5.5 14.6a6.5 6.5 0 0 0 13 0c0-3.5-3.5-8.3-5.5-11.5-.2-.4-.6-.6-1-.6zm-3.3 12.3c.6 0 1 .4 1 1 0 1.2 1 2.2 2.2 2.2.6 0 1 .4 1 1s-.4 1-1 1a4.2 4.2 0 0 1-4.2-4.2c0-.6.4-1 1-1z"/>',
+  propriedade: '<path d="M12 3 2.5 10.6l1.2 1.5 1.3-1V20h5.5v-5.2h3V20H19v-8.9l1.3 1 1.2-1.5L12 3zm0 2.6 5 4V18h-1.5v-5.2h-7V18H7V9.6l5-4z"/>',
+  mapa: '<path d="M12 2a7 7 0 0 0-7 7c0 5.2 6.1 12.2 6.4 12.5.3.4.9.4 1.2 0C12.9 21.2 19 14.2 19 9a7 7 0 0 0-7-7zm0 9.8a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6z"/>',
+  ficha: '<path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1zm1 2v2h4V4h-4zM7.5 10v2h9v-2h-9zm0 4v2h9v-2h-9zm0 4v1.5h6V18h-6z"/>',
+};
+function acessoRapido() {
+  const item = (aba, picto, sub) => `<button type="button" data-aba="${aba}"><span class="pictograma" aria-hidden="true"><svg viewBox="0 0 24 24">${PICTOGRAMAS[picto]}</svg></span><strong>${esc(nomeAba(aba))}</strong><small>${esc(t(sub))}</small></button>`;
+  return `<section class="acesso-rapido" aria-label="${esc(t("quickAccess"))}">${item("Buscar por Nascente", "nascente", "qaSpring")}${item("Buscar por Propriedade", "propriedade", "qaProperty")}${item("Mapa", "mapa", "openMap")}${item("Identificação", "ficha", "qaField")}</section><p class="dica-icones">${esc(t("iconsHint")).replace("ⓘ", '<span class="info info-exemplo" aria-hidden="true"><span class="info-i">i</span></span>')}</p>`;
+}
+function tituloPagina() {
+  return `<div class="titulo-pagina"><h1>${esc(nomeAba(estado.aba))}</h1></div>`;
+}
+function rodape() {
+  const email = typeof CONTATO_EMAIL === "string" ? CONTATO_EMAIL : "";
+  return `<footer class="rodape-apa"><div class="rodape-marcas"><img src="${BASE}/logo-observatorio-nascentes.webp" alt="" width="56" height="56" loading="lazy"><span><strong>${esc(t("footerName"))}</strong>${esc(t("apa"))} · v.${VERSAO}</span></div><div class="rodape-faixa"><div><span>${esc(t("footerProject"))}</span><span>${esc(t("footerStyle"))}</span>${email ? `<a href="mailto:${esc(email)}">${esc(t("footerContact"))}: ${esc(email)}</a>` : ""}</div></div></footer>`;
 }
 
 function faixaEtapa() {
@@ -1094,7 +1111,7 @@ function faixaApi(situacao) {
 }
 
 function botoesTopo() {
-  if (MODO_USUARIO) return `<div class="top-actions"><button data-aba="Mapa">${esc(t("openMap"))}</button></div>`;
+  if (MODO_USUARIO) return ""; // na versão para quem usa, o mapa abre pelo menu e pelo acesso rápido
   return `<div class="top-actions"><button data-aba="Mapa">${esc(t("openMap"))}</button><button data-aba="Plataforma">${esc(t("seePlatform"))}</button><button data-aba="Inteligência Ambiental">${esc(t("seeIntelligence"))}</button><a class="btn" href="${LINK_BASE_ANTERIOR}">${esc(t("previousBase"))}</a></div>`;
 }
 
@@ -1119,9 +1136,10 @@ function aplicarTemaEIdioma() {
 function desenhar() {
   aplicarTemaEIdioma();
   const faixas = MODO_USUARIO ? "" : faixaEtapa() + faixaApi(estado.situacaoApi); // só na versão de desenvolvimento
-  app.innerHTML = cabecalho() + esbocoCelular() + faixas + botoesTopo() + barraDeAbas();
+  const inicio = estado.aba === ABAS_VISIVEIS[0] ? acessoRapido() : ""; // a primeira aba é a página inicial
+  app.innerHTML = cabecalho() + faixas + botoesTopo() + barraDeAbas() + inicio + tituloPagina();
   app.appendChild(estado.telaAba);
-  app.insertAdjacentHTML("beforeend", balaoCorrecao()); // balão "Sugerir correção", em todas as abas
+  app.insertAdjacentHTML("beforeend", rodape() + balaoCorrecao()); // rodapé e balão "Sugerir correção", em todas as abas
 }
 
 function montarAba() {

@@ -10,7 +10,7 @@
    English): frases curtas, uma instrução por frase, palavras simples.
    ===================================================================== */
 
-const VERSAO = "1.2.15";
+const VERSAO = "1.2.16";
 
 /* Endereço da API (FastAPI). Se ela não responder, o app usa os dados
    estáticos da pasta data/. */
@@ -88,6 +88,17 @@ const TEXTOS = {
     fieldMode: "Modo campo",
     savedDraft: "Rascunho local",
     openMap: "Abrir mapa interativo",
+    logoAlt: "Logotipo do Observatório das Nascentes",
+    quickAccess: "Acesso rápido",
+    qaSpring: "Série de 2016 a 2023 de cada nascente",
+    qaProperty: "Nascentes de cada imóvel do CAR",
+    qaField: "Ficha de campo da nascente",
+    iconsHint: "Os ícones ⓘ explicam cada informação: passe o mouse sobre eles ou toque neles.",
+    footerName: "Observatório das Nascentes",
+    footerProject: "Projeto de pesquisa de doutorado de Henrique Simões de Carvalho Costa. As fontes dos dados estão na aba Sobre.",
+    footerStyle: "Cores e tipografia seguem o Manual de Identidade Visual, Sinalização e Comunicação da APA de Campinas; as cores das classes de uso e cobertura da terra seguem o MapBiomas.",
+    footerContact: "Contato",
+    aboutIdentityTitle: "Identidade visual",
     seePlatform: "Ver arquitetura da plataforma",
     seeIntelligence: "Ver inteligência ambiental",
     previousBase: "Ver versão anterior v.1.2.9",
@@ -279,6 +290,17 @@ const TEXTOS = {
     fieldMode: "Field mode",
     savedDraft: "Local draft",
     openMap: "Open the interactive map",
+    logoAlt: "Logo of the Springs Observatory",
+    quickAccess: "Quick access",
+    qaSpring: "2016–2023 series of each spring",
+    qaProperty: "Springs in each CAR property",
+    qaField: "Field form for a spring",
+    iconsHint: "The ⓘ icons explain each item: move the mouse onto an icon or touch it.",
+    footerName: "Springs Observatory",
+    footerProject: "Doctoral research project of Henrique Simões de Carvalho Costa. The data sources are in the About tab.",
+    footerStyle: "Colors and typography follow the Visual Identity, Signage and Communication Manual of the APA de Campinas. The colors of the land use and land cover classes follow MapBiomas.",
+    footerContact: "Contact",
+    aboutIdentityTitle: "Visual identity",
     seePlatform: "See the platform architecture",
     seeIntelligence: "See the environmental intelligence",
     previousBase: "See the previous version v.1.2.9",
@@ -461,6 +483,17 @@ const TEXTOS = {
     fieldMode: "Modo campo",
     savedDraft: "Borrador local",
     openMap: "Abrir mapa interactivo",
+    logoAlt: "Logotipo del Observatorio de las Nacientes",
+    quickAccess: "Acceso rápido",
+    qaSpring: "Serie de 2016 a 2023 de cada naciente",
+    qaProperty: "Nacientes de cada inmueble del CAR",
+    qaField: "Ficha de campo de la naciente",
+    iconsHint: "Los íconos ⓘ explican cada dato: pase el ratón sobre ellos o tóquelos.",
+    footerName: "Observatorio de las Nacientes",
+    footerProject: "Proyecto de investigación doctoral de Henrique Simões de Carvalho Costa. Las fuentes de los datos están en la pestaña Acerca de.",
+    footerStyle: "Los colores y la tipografía siguen el Manual de Identidad Visual, Señalización y Comunicación de la APA de Campinas; los colores de las clases de uso y cobertura de la tierra siguen el MapBiomas.",
+    footerContact: "Contacto",
+    aboutIdentityTitle: "Identidad visual",
     seePlatform: "Ver arquitectura de la plataforma",
     seeIntelligence: "Ver inteligencia ambiental",
     previousBase: "Ver versión anterior v.1.2.9",
