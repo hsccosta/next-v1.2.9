@@ -5,7 +5,7 @@ Por nascente NNNN:
                             mais alto, mais baixo e da nascente (os mesmos das imagens);
   images/relevo3d/NNNN.webp textura vista de cima com os 8 anos (4 colunas x 2 linhas, 2016-2019 em cima),
                             cada ano em 256 px: classes do MapBiomas (das imagens 2D), curvas de 5 m, APP de 50 m,
-                            seta do declive e contorno branco do que mudou desde o ano anterior.
+                            seta do declive (branca no fundo escuro, preta no claro) e contorno branco do que mudou desde o ano anterior.
 Uso: python3 prep_todas.py SAIDA 1-1326
 """
 import sys, os, json, base64
@@ -23,6 +23,19 @@ FOGO_DIR = os.environ.get('FOGO_DIR', '/mnt/user-data/uploads/observatório das 
 FOGO = json.load(open(os.environ.get('FOGO_JSON', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'fogo_2016_2025.json')), encoding='utf-8'))['nascentes']
 FOGO_C, FOGO_R = 599.5, 585.5
 COR_FOGO, ALFA_FOGO = np.array([1.0, 0.27, 0.0]), 0.55             # laranja-avermelhado translúcido
+# seta do declive (v.1.2.15): branca com borda escura sobre fundo escuro, preta com borda branca sobre fundo claro.
+# O fundo é a média da luminosidade (L* da CIE) dos pixels sob a seta e a borda, já com o fogo e as linhas do ano.
+# Com o limite em 55: floresta, silvicultura, água e área urbana contam como escuros; pastagem, mosaico de usos,
+# lavouras e as cicatrizes de fogo sobre pastagem, como claros.
+FUNDO_CLARO_L = 55
+
+def cores_da_seta(fundo):
+    """(cor da seta, cor da borda) para os pixels do fundo (RGB de 0 a 1, sRGB)."""
+    lin = np.where(fundo <= .04045, fundo / 12.92, ((fundo + .055) / 1.055) ** 2.4)
+    Y = float((lin @ np.array([.2126, .7152, .0722])).mean())
+    L = 116 * np.cbrt(Y) - 16 if Y > .008856 else 903.3 * Y
+    return (.05, 1.0) if L >= FUNDO_CLARO_L else (1.0, .05)
+
 NPZ = os.environ.get('MDE_NPZ', '/mnt/user-data/uploads/Downloads/lulc_relevo/_script/mde_nascentes.npz')
 ANOS = list(range(2016, 2024))
 N, MARGEM = 248, 4                 # o círculo ocupa 248 px; 4 px de borda repetida em volta (256 px por ano)
@@ -67,7 +80,7 @@ def uma(i):
     nrm = np.hypot(dx, dy)
     if nrm > 1e-6:
         ux, uy = dx / nrm, dy / nrm; al = gx * ux + gy * uy; tr = gx * -uy + gy * ux
-        # v.1.2.14: seta branca bem mais grossa (haste de 4,4 m, ponta de 20 m) e borda fina, para ler como seta branca
+        # seta grossa (haste de 4,4 m, ponta de 20 m) com borda fina; a cor depende do fundo de cada ano (v.1.2.15)
         seta = ((al >= 2.6) & (al <= 28) & (np.abs(tr) <= 2.2)) | ((al >= 28) & (al <= 40) & (np.abs(tr) <= (40 - al) * .85))
         borda = V.engorda(seta, 1) & ~seta
     fora = r > 99.4                                                     # fora do círculo: repete a cor da borda
@@ -87,7 +100,10 @@ def uma(i):
         if q_ant is not None:
             mud = (np.abs(q[..., :3].astype(np.int16) - q_ant[..., :3].astype(np.int16)).sum(-1) > 24) & dentro
             if mud.any(): c[V.engorda(mud, 2) & ~mud & dentro] = 1          # contorno branco com 2 px (dobro, v.1.2.13)
-        c[borda & dentro] = .05; c[seta & dentro] = 1
+        pe = (seta | borda) & dentro
+        if pe.any():
+            cor_seta, cor_borda = cores_da_seta(c[pe])
+            c[borda & dentro] = cor_borda; c[seta & dentro] = cor_seta
         c[fora] = c[fi, fj]
         q_ant = q
         t = np.pad((np.clip(c, 0, 1) * 255 + .5).astype('uint8'), ((MARGEM, MARGEM), (MARGEM, MARGEM), (0, 0)), mode='edge')

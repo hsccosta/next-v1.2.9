@@ -1,9 +1,9 @@
-# Observatório das Nascentes — APA de Campinas (v.1.2.14)
+# Observatório das Nascentes — APA de Campinas (v.1.2.15)
 
 | Versão | Endereço | O que é |
 | --- | --- | --- |
-| v.1.2.14 (atual), para quem usa | https://hsccosta.github.io/next-v1.2.9/ | Versão para o público: as consultas, o mapa, a ficha de campo e a aba Sobre, sem as partes de desenvolvimento (abas Plataforma e Inteligência Ambiental, faixas da etapa e da API, link da versão anterior). |
-| v.1.2.14, para quem desenvolve | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma versão, com todas as abas e faixas. É a página da pasta do código. |
+| v.1.2.15 (atual), para quem usa | https://hsccosta.github.io/next-v1.2.9/ | Versão para o público: as consultas, o mapa, a ficha de campo e a aba Sobre, sem as partes de desenvolvimento (abas Plataforma e Inteligência Ambiental, faixas da etapa e da API, link da versão anterior). |
+| v.1.2.15, para quem desenvolve | https://hsccosta.github.io/next-v1.2.9/reconstruida/ | A mesma versão, com todas as abas e faixas. É a página da pasta do código. |
 | v.1.2.9 original | https://hsccosta.github.io/next-v1.2.9/v1.2.9.html | Build do Next.js recuperado (pacote `next-v1.2.9`), com os dados e as imagens antigas. Não tem código-fonte; não editar. |
 
 ## Pastas
@@ -35,6 +35,11 @@
 ## Como editar e publicar
 
 Não há etapa de compilação. Altere os arquivos de `reconstruida/`, faça o commit no ramo `gh-pages`, e o site atualiza em 1 a 2 minutos. Para testar no computador, rode `python -m http.server` numa pasta acima do repositório e abra `http://localhost:8000/next-v1.2.9/`.
+
+## O que mudou na v.1.2.15 (28/12/2026)
+- **Exagero vertical** no seletor do topo das abas com nascentes e no painel do mapa, ao lado de 2D, 3D e Panorâmica, com o ícone ⓘ: 1× (escala real, a abertura), 1,5×, 2× e 3×. Vale para todas as abas e para o mapa. Multiplica as alturas do relevo e dos símbolos; a base de 14 m não muda. No 2D (de cima) o exagero não aparece, então escolher mais de 1× no 2D passa para o 3D. A régua, as altitudes e o ângulo da inclinação continuam na escala real. Código: `exagerar()` em `reconstruida/relevo3d.js`.
+- **Seta do declive com a cor do fundo**: branca com borda escura sobre fundo escuro e preta com borda branca sobre fundo claro. O fundo é a média da luminosidade (L* da CIE) sob a seta em cada ano, já com o fogo e as linhas; o limite é L* = 55 (floresta, silvicultura, água e área urbana contam como escuros; pastagem, mosaico de usos e lavouras, como claros). As 1.326 texturas foram refeitas com `ferramentas/prep_todas.py`.
+- **Celular**: o seletor cabe em duas linhas, com o rótulo curto "Exagero:".
 
 ## O que mudou na v.1.2.14 (28/12/2026)
 

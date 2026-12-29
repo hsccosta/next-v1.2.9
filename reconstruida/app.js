@@ -292,14 +292,21 @@ const proporcao3d = () => "";
 /* ---- Seletor de visão (2D, 3D, Panorâmica), no topo das abas com nascentes; vale para todas ---- */
 const ABAS_COM_NASCENTES = ["Buscar por Nascente", "Buscar por Propriedade", "Classe Predominante", "Transições 2018-2023"];
 const visaoAtual = () => (window.Relevo3D ? window.Relevo3D.visao : window.OBS_3D_VISAO || "2d");
+/* Exagero vertical (v.1.2.15): 1× é a escala real; vale para todas as abas e para o painel do mapa. */
+const EXAGEROS = [1, 1.5, 2, 3];
+const exageroAtual = () => Number(window.Relevo3D ? window.Relevo3D.exagero : window.OBS_3D_EXAGERO || 1);
 function controleVisao() {
   if (!usar3d()) return "";
-  const v = visaoAtual();
+  const v = visaoAtual(), x = exageroAtual();
   const botao = (chave, rotulo) => `<button type="button" class="botao-visao" data-visao="${chave}" aria-pressed="${v === chave}">${esc(rotulo)}</button>`;
-  return `<div class="controle-visao" role="group" aria-label="${esc(t("visao"))}"><span class="rotulo-visao">${esc(t("visao"))}</span>${botao("2d", t("v2d"))}${botao("3d", t("v3d"))}${botao("panoramica", t("vPan"))}${info("visao")}<span class="dica-arraste">${esc(t("dragHint"))}</span></div>`;
+  const botaoX = (e) => `<button type="button" class="botao-visao botao-exagero" data-exagero="${e}" aria-pressed="${x === e}">${esc(num(e, 1))}×</button>`;
+  return `<div class="controle-visao"><span class="grupo-visao" role="group" aria-label="${esc(t("visao"))}"><span class="rotulo-visao">${esc(t("visao"))}</span>${botao("2d", t("v2d"))}${botao("3d", t("v3d"))}${botao("panoramica", t("vPan"))}${info("visao")}</span><span class="grupo-visao" role="group" aria-label="${esc(t("exagero"))}"><span class="rotulo-visao"><span class="rotulo-longo">${esc(t("exagero"))}</span><span class="rotulo-curto" aria-hidden="true">${esc(t("exageroCurto"))}</span></span>${EXAGEROS.map(botaoX).join("")}${info("exagero")}</span><span class="dica-arraste">${esc(t("dragHint"))}</span></div>`;
 }
 function marcarVisao(v) {
   document.querySelectorAll("[data-visao]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.visao === v)));
+}
+function marcarExagero(x) {
+  document.querySelectorAll("[data-exagero]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.exagero) === Number(x))));
 }
 
 /* ---- Fogo: selo com a área queimada sob o ano (só nos anos com fogo) ---- */
@@ -1167,6 +1174,17 @@ app.addEventListener("click", (evento) => {
     }
     return;
   }
+  const botaoExagero = evento.target.closest("[data-exagero]");
+  if (botaoExagero) {
+    // 1×, 1,5×, 2× ou 3×, para todas as abas (e o painel do mapa); no 2D, passa para o 3D
+    const x = Number(botaoExagero.dataset.exagero);
+    if (window.Relevo3D) window.Relevo3D.definirExagero(x);
+    else {
+      window.OBS_3D_EXAGERO = x;
+      marcarExagero(x);
+    }
+    return;
+  }
   const corrigir = evento.target.closest("[data-corrigir]");
   if (corrigir) {
     abrirCorrecao({ tipo: corrigir.dataset.corrigir || undefined, nascente: corrigir.dataset.nascente });
@@ -1249,6 +1267,7 @@ window.addEventListener("scroll", () => document.querySelectorAll(".info.fixo").
 /* Se o 3D não funcionar, as séries voltam às imagens paradas e as réguas mudam de escala. */
 document.addEventListener("obs-3d-falhou", () => desenharReguas(document.body, true));
 document.addEventListener("obs-3d-visao", (e) => marcarVisao(e.detail.visao)); // o seletor mostra a visão escolhida
+document.addEventListener("obs-3d-exagero", (e) => marcarExagero(e.detail.exagero));
 setTimeout(() => {
   if (window.Relevo3D || window.OBS_3D === false || !TEM_WEBGL) return;
   window.OBS_3D = false; // o motor 3D não carregou: usa as imagens paradas

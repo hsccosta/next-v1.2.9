@@ -12,6 +12,9 @@
  *     só gira. Começa 40° acima do horizonte; clique duplo volta a esse início;
  *   - "panoramica": o 3D 40° acima do horizonte, girando sozinho no sentido horário, uma volta a cada 28,8 s
  *     (30% mais rápido que o protótipo).
+ * Exagero vertical (v.1.2.15), no mesmo seletor e valendo para todos: 1× (escala real, a abertura), 1,5×, 2× ou 3×.
+ * Multiplica as alturas do relevo e dos símbolos; a base de 14 m não muda. No 2D (de cima) o exagero não aparece,
+ * então escolher mais de 1× no 2D passa para o 3D.
  * Fora da Panorâmica, cada bloco só é desenhado quando algo muda (a página fica leve).
  * Dados: <base>/data/relevo3d/NNNN.json e <base>/images/relevo3d/NNNN.webp (feitos por prep_todas.py).
  * Se o aparelho não tiver WebGL, cada canvas volta a ser a imagem parada (atributo data-img).
@@ -40,6 +43,8 @@ function enquadramento(rel, el) {
 const vista = { azimute: 0, elevacao: DE_FRENTE }; // a mesma para todos os blocos da página
 const VISOES = ["2d", "3d", "panoramica"];
 let visao = VISOES.includes(window.OBS_3D_VISAO) ? window.OBS_3D_VISAO : "2d"; // o seletor de visão
+const EXAGEROS = [1, 1.5, 2, 3];
+let exagero = EXAGEROS.includes(Number(window.OBS_3D_EXAGERO)) ? Number(window.OBS_3D_EXAGERO) : 1;
 
 /* ---------- Se não houver WebGL, volta para as imagens paradas ---------- */
 function voltarParaImagens() {
@@ -190,7 +195,37 @@ if (renderer) {
       nasc: new THREE.Vector3(0, h(0, 0), 0),
       rel,
       alvoY: (rel - BASE_BLOCO) / 2,
+      // alturas sem exagero, para refazer o bloco quando o exagero muda
+      real: {
+        terreno: Float32Array.from(pos.filter((_, i) => i % 3 === 1)),
+        lado: Float32Array.from(lp.filter((_, i) => i % 3 === 1)),
+        alto: h(ax, ay), baixo: h(bx, by), nasc: h(0, 0), rel,
+      },
+      exagero: 1,
     };
+  }
+
+  /* Exagero vertical: multiplica as alturas (acima do ponto mais baixo) do terreno, do topo das bordas e dos
+     símbolos. O fundo da base continua 14 m abaixo do ponto mais baixo. */
+  function exagerar(rec) {
+    if (rec.exagero === exagero) return;
+    const e = exagero, r = rec.real;
+    const pt = rec.geo.attributes.position;
+    for (let i = 0; i < r.terreno.length; i++) pt.setY(i, r.terreno[i] * e);
+    pt.needsUpdate = true;
+    rec.geo.computeVertexNormals();
+    rec.geo.computeBoundingSphere();
+    const pl = rec.geoLado.attributes.position;
+    for (let i = 0; i < r.lado.length; i += 2) pl.setY(i, r.lado[i] * e); // os pares são o topo; os ímpares, o fundo
+    pl.needsUpdate = true;
+    rec.geoLado.computeVertexNormals();
+    rec.geoLado.computeBoundingSphere();
+    rec.alto.y = r.alto * e;
+    rec.baixo.y = r.baixo * e;
+    rec.nasc.y = r.nasc * e;
+    rec.rel = r.rel * e;
+    rec.alvoY = (rec.rel - BASE_BLOCO) / 2;
+    rec.exagero = e;
   }
 
   function carregar(id) {
@@ -323,16 +358,31 @@ if (renderer) {
     pendente = true;
     document.dispatchEvent(new CustomEvent("obs-3d-visao", { detail: { visao } }));
   }
+  function aplicarExagero(novo) {
+    exagero = EXAGEROS.includes(Number(novo)) ? Number(novo) : 1;
+    pendente = true;
+    document.dispatchEvent(new CustomEvent("obs-3d-exagero", { detail: { exagero } }));
+  }
   let pai = null;
   try { pai = window.parent !== window && window.parent.Relevo3D ? window.parent : null; } catch (erro) { pai = null; }
   function definirVisao(nova) {
     if (pai) pai.Relevo3D.definirVisao(nova);
     else aplicarVisao(nova);
   }
+  function definirExagero(novo) {
+    if (pai) { pai.Relevo3D.definirExagero(novo); return; }
+    aplicarExagero(novo);
+    if (exagero > 1 && visao === "2d") aplicarVisao("3d"); // de cima o exagero não aparece
+  }
   if (pai) {
     aplicarVisao(pai.Relevo3D.visao, pai.Relevo3D.angulo);
+    aplicarExagero(pai.Relevo3D.exagero);
     pai.document.addEventListener("obs-3d-visao", (e) => aplicarVisao(e.detail.visao));
-  } else aplicarVisao(visao);
+    pai.document.addEventListener("obs-3d-exagero", (e) => aplicarExagero(e.detail.exagero));
+  } else {
+    aplicarVisao(visao);
+    aplicarExagero(exagero);
+  }
 
   document.addEventListener("pointerdown", (e) => {
     const c = e.target.closest ? e.target.closest("canvas.c3d") : null;
@@ -384,6 +434,7 @@ if (renderer) {
       const k = rec.anos.indexOf(Number(c.dataset.ano));
       if (k < 0) continue;
       rec.uso = agora;
+      exagerar(rec);
       if (c.width < 2) dimensionar(c);
       const w = c.width, h = c.height;
       terreno.geometry = rec.geo;
@@ -420,13 +471,16 @@ if (renderer) {
   });
 
   window.Relevo3D = {
-    versao: "1.2.13",
+    versao: "1.2.15",
     meiaLargura: MEIA_LARGURA,
     alturaDeFrente: ALTURA_DE_FRENTE,
     segundosPorVolta: (2 * Math.PI) / VELOCIDADE,
     get visao() { return visao; },
     get angulo() { return { azimute: vista.azimute, elevacao: vista.elevacao }; },
     definirVisao,
+    exageros: EXAGEROS,
+    get exagero() { return exagero; },
+    definirExagero,
     get elevacaoGraus() { return vista.elevacao / GRAU; },
     get azimuteGraus() { return vista.azimute / GRAU; },
     get desenhando() { return visiveis.size; },
